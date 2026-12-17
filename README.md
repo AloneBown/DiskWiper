@@ -1,153 +1,42 @@
 # DiskWiper
 
-A robust, graphical interface for Windows disk management, diagnostics, and secure wiping.
+Windows GUI utility for disk wiping, partitioning, diagnostics, and speed testing.
 
----
+## Features
+- **Hardware & Selection:** Real-time drive detection; preserves checkboxes and FS selection (tracked by `UniqueId`, serial, and size).
+- **S.M.A.R.T. & NVMe:** Direct M.2 NVMe reading (with legacy/RAID fallback and `nvme_diag.py`). Color-coded grades (**A+ to D**) in the drive name or extended info.
+- **Parallel Wipe & ETA:** Up to **4 drives at once**. Modes: Quick, Zeros, Random, 3-Pass. Real-time ETA per drive, overall ETA, Stop button, and sleep prevention.
+- **Partition Layout:** Slider editor for up to 6 partitions (`NTFS`, `FAT32`, `exFAT`, `RAW`) by percentage. Blocks FAT32 > 32 GB. Uses default Windows volume names unless custom labels are set.
+- **Speed Test:** Sequential read/write benchmark (1 GB temp file, bypasses Windows cache).
+- **Inventory & 1C:** QR code generation + one-click clipboard copy for 1C (`Model - SN` and `Класс (X), YН, Z%` with downgrade reasons).
+- **Safety:** Locks the active OS drive (`IsBoot` / `IsSystem` / `SystemDrive`). Re-verifies disk identity before wiping.
+- **UI & Config:** Compact dark theme, EN/RU/UK languages (UI + S.M.A.R.T.), saves preferences in `%APPDATA%\DiskWiper\config.json`.
 
-## Overview
+## Usage
+1. Select target drive(s) (click checkbox or name).
+2. Pick filesystem (or open **Partitions**) and wipe mode.
+3. Click **WIPE**, verify the confirmation dialog, and confirm.
+4. Monitor progress/ETA or click **Stop** to abort.
 
-DiskWiper provides a secure and intuitive Graphical User Interface (GUI) for the native Windows `diskpart` utility. It allows system administrators, technicians, and power users to efficiently wipe, partition, and format storage drives without relying on the command-line interface.
-
----
-
-## Key Features
-
-### Dynamic Hardware Detection
-
-- Real-time monitoring of connected storage devices
-- Automatic refresh on drive insertion or removal
-
-### S.M.A.R.T. Diagnostics & Grading
-
-Integrated low-level health monitoring, including:
-
-- Power-On Hours
-- Reallocated Sectors
-- Wear Leveling
-- Total Bytes Written (TBW)
-
-Assigns an overall drive health grade from A+ to D.
-
-### Automated Wipe Sequence
-
-Executes a fully unattended cleaning process with a single click:
-
-1. Cleans the existing disk signature and partition table
-2. Creates a new primary partition
-3. Performs a quick format (NTFS, FAT32, or exFAT)
-4. Automatically assigns an available drive letter
-
-### Failsafe Mechanisms
-
-- The primary system drive (Disk 0) is restricted by default
-- Prevents accidental destruction of the operating system partition
-
-### Inventory Reporting
-
-- Generates scannable QR codes
-- Includes Serial Number, Model, and health metrics
-- Designed for streamlined inventory management
-
-### Persistent Configuration
-
-- Automatically saves and restores UI preferences
-- USB visibility mode
-- Extended metadata mode
-
----
-
-## Usage Guide
-
-### 1. Identify the Target Drive
-
-Locate the designated drive in the inventory list and carefully verify:
-
-- Capacity
-- Filesystem
-- Friendly Name
-- Serial Number
-
-### 2. Select the Drive
-
-- Use the corresponding checkbox
-- Bulk selection is supported for multi-drive operations
-
-### 3. Execute
-
-- Click the WIPE button
-- Review the security prompt
-- Explicitly confirm the destructive action
-
-### 4. Completion
-
-Monitor the execution log. Once the following message appears:
-
-```
-[OK] Disk wipe completed successfully
-```
-
-The drive is provisioned and ready for use.
-
----
-
-## Building from Source
-
-### Prerequisites
-
-- Python 3.x installed
-- Python added to system PATH
-
-### Dependencies
-
-Install required packages:
-
+## Build
 ```bash
-pip install customtkinter pyinstaller pillow qrcode
+pip install customtkinter pillow qrcode
 ```
 
-### Compilation
-
-Generate a portable folder build with embedded UAC administrator manifest:
-
+**Nuitka (recommended):**
 ```bash
+pip install nuitka zstandard ordered-set
+python -m nuitka --onefile --assume-yes-for-downloads --windows-console-mode=disable --windows-uac-admin --enable-plugin=tk-inter --include-package=customtkinter --include-package-data=customtkinter --output-filename=DiskWiper.exe main.py
+```
+
+**PyInstaller:**
+```bash
+pip install pyinstaller
 pyinstaller --noconfirm --onedir --windowed --uac-admin --collect-all "customtkinter" --name "DiskWiper" main.py
 ```
 
-If you prefer a single executable file:
-
-```bash
-pyinstaller --noconfirm --onefile --windowed --uac-admin --collect-all "customtkinter" --name "DiskWiper" main.py
-```
-
-Note: Using `--onefile` may increase startup time slightly.
-
----
-
-## Technical Specifications
-
-| Component    | Technology / Detail |
-|-------------|---------------------|
-| Core Engine | Python 3, Windows PowerShell, native `diskpart` |
-| Interface   | CustomTkinter (Modern Dark UI) |
-| Architecture| Asynchronous multi-threading (non-blocking UI and monitoring) |
-| Permissions | Requires elevated Administrator privileges (UAC) |
-
----
-
-## Security Warning
-
-CRITICAL:
-
-This software performs irreversible, destructive operations.
-
-Executing a wipe command will result in permanent loss of all data on the selected storage device.
-
-Always double-check your selection before proceeding.
-
----
+## Warning
+Destructive operations cause permanent data loss. Always double-check selected drives before wiping.
 
 ## License
-
-This project is distributed under the GNU GPL v3 License.
-
-See the `LICENSE` file for full terms and conditions.
+GNU GPL v3 — see `LICENSE`.

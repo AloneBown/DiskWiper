@@ -15,9 +15,9 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 # DO NOT REMOVE THIS HEADER
 
-import subprocess, tempfile, os, sys, json, re
+import subprocess, os, sys, json, re
+from nvme import smart_attributes
 
-# Fallback SMART dictionary for offline initialization
 SMART_NAMES = {
     1: "Raw Read Error Count", 2: "Throughput Performance", 3: "Spin-Up Time", 4: "Start Stop Count",
     5: "Reallocated Sector Count", 6: "Read Channel Margin", 7: "Seek Error Rate", 8: "Seek Time Performance",
@@ -72,8 +72,7 @@ class DiskCore:
             self.load_smart_db(self._get_resource_path("smart_db.json"))
 
     def _get_resource_path(self, relative_path):
-        # PyInstaller MEIPASS resolution
-        base_path = getattr(sys, '_MEIPASS', os.path.abspath("."))
+        base_path = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
         return os.path.join(base_path, relative_path)
 
     def load_smart_db(self, path):
@@ -102,7 +101,7 @@ class DiskCore:
 
     def get_disk_list(self, show_usb=True, show_disk0=False):
         ps_cmd = (
-            "Get-Disk | Select-Object Number, FriendlyName, BusType, Size, AllocatedSize, SerialNumber, "
+            "Get-Disk | Select-Object Number, UniqueId, FriendlyName, BusType, Size, AllocatedSize, SerialNumber, "
             "LogicalSectorSize, HealthStatus, OperationalStatus, "
             "@{Name='MediaType';Expression={(Get-PhysicalDisk | Where-Object DeviceId -eq $_.Number).MediaType}}, "
             "@{Name='SpindleSpeed';Expression={(Get-PhysicalDisk | Where-Object DeviceId -eq $_.Number).SpindleSpeed}}, "
@@ -123,9 +122,11 @@ class DiskCore:
             return []
 
     def get_detailed_smart(self, disk_number):
-        data = self._get_smart_legacy(disk_number) or self._get_smart_fallback(disk_number)
+        disk = next((d for d in self.disks if str(d['Number']) == str(disk_number)), {})
+        # Direct NVMe read first; RAID bus is included because of Intel RST/VMD
+        data = smart_attributes(disk_number) if disk.get('BusType') != 'USB' else []
+        data = data or self._get_smart_legacy(disk_number) or self._get_smart_fallback(disk_number)
         if data:
-            # Inject critical attributes if hidden by vendor firmware
             existing_ids = {d.get('ID') for d in data}
             if 5 not in existing_ids:
                 data.append({'ID': 5, 'Name': self.smart_names.get(5, "Reallocated sector count"), 'Value': '100', 'Worst': '100', 'Raw': '0'})
@@ -136,7 +137,6 @@ class DiskCore:
         return data
 
     def _get_smart_fallback(self, disk_number):
-        # OS-level reliability counters fallback for NVMe/blocked controllers
         ps_cmd = (
             f"$pd = Get-PhysicalDisk | Where-Object DeviceId -eq '{disk_number}'; "
             "if ($pd) { $cnt = $pd | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue; "
@@ -161,7 +161,6 @@ class DiskCore:
             return []
 
     def _get_smart_legacy(self, disk_number):
-        # Reads 6-byte raw ATA SMART payload via WMI bypass
         ps_script = f"""
         $dd = Get-WmiObject Win32_DiskDrive | Where-Object Index -eq {disk_number}
         if ($dd) {{
@@ -215,7 +214,6 @@ class DiskCore:
                     
                 raw_val = d['Raw_Int'] = int(d['Raw'])
                 
-                # Seagate composite hex decoding (w2/w1/w0 format)
                 if not is_ssd and raw_val > 0xFFFFFFFF and d['ID'] in composite_ids:
                     w2, w1, w0 = (raw_val >> 32) & 0xFFFF, (raw_val >> 16) & 0xFFFF, raw_val & 0xFFFF
                     d['Raw'] = f"{w2}/{w1}/{w0}"
@@ -252,7 +250,7 @@ class DiskCore:
                     try: metrics['life_val'] = int(d['Value'])
                     except: pass
                     
-            elif d.get('Name') == 'BytesWrittenTotal':
+            if d.get('Name') == 'BytesWrittenTotal':
                 try: metrics['bytes_w'] = int(float(str(d['Raw']).split('/')[0]))
                 except: pass
             elif d.get('Name') == 'BytesReadTotal':
@@ -273,7 +271,6 @@ class DiskCore:
         if 'bytes_w' in metrics: 
             writes_gb, reads_gb = metrics['bytes_w'] // gb_div, metrics.get('bytes_r', 0) // gb_div
         else: 
-            # Phison/SMI controllers 32MB blocks heuristic
             budget_brands = ['kingston', 'king cell', 'apacer', 'patriot', 'goodram', 'adata', 'silicon power', 'spcc', 'phison', 'smi', 'transcend', 'team', 'pny', 'netac', 'kingspec', 'goldenafir', 'gigabyte']
             if raw_writes > 50000000: 
                 writes_gb, reads_gb = round((raw_writes * sec_size) / gb_div), round((raw_reads * sec_size) / gb_div)
@@ -282,7 +279,6 @@ class DiskCore:
             else:
                 writes_gb, reads_gb = raw_writes, raw_reads
 
-        # Vector grading calculation to pinpoint the exact downgrade trigger
         grade_weights = {'A+': 5, 'A': 4, 'B': 3, 'C': 2, 'D': 1}
         m_grades = {}
 
@@ -299,7 +295,6 @@ class DiskCore:
             m_grades['realloc'] = 'D' if realloc >= 2000 else ('C' if realloc >= 200 else ('B' if realloc >= 20 else ('A' if realloc > 0 else 'A+')))
             m_grades['hours'] = 'C' if hours >= 60000 else ('B' if hours >= 40000 else ('A' if hours >= 20000 else 'A+'))
 
-        # Select the metric with the lowest grade weight to act as the downgrade trigger
         if m_grades:
             trigger = min(m_grades, key=lambda k: grade_weights.get(m_grades[k], 5))
             grade = m_grades[trigger]
@@ -323,28 +318,5 @@ class DiskCore:
             "grade": grade, "trigger": trigger if grade != 'A+' else None,
             "hours": hours, "health_pct": life if is_ssd else 100,
             "realloc": realloc, "pending": pending, "starts": starts,
-            "writes_gb": writes_gb, "reads_gb": reads_gb, "warnings": warnings, "is_ssd": is_ssd
+            "writes_gb": writes_gb, "reads_gb": reads_gb, "warnings": warnings, "is_ssd": is_ssd, "vectors": m_grades
         }
-
-    def wipe_disk(self, disk_id, fs_type, callback_log):
-        if str(disk_id) == '0':
-            callback_log("[ERR] Security restriction: Wiping Disk 0 is forbidden.", "error")
-            return False
-
-        callback_log(f"[*] Starting wipe for Disk {disk_id} -> {fs_type.upper()}", "info")
-        commands = [f"select disk {disk_id}", "clean", "create partition primary", f"format fs={fs_type.lower()} quick", "assign", "exit"]
-        tmp_path = None
-        try:
-            with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as f:
-                f.write("\n".join(commands))
-                tmp_path = f.name
-            res = subprocess.run(['diskpart', '/s', tmp_path], capture_output=True, text=True, encoding='cp866', creationflags=self.CREATE_NO_WINDOW)
-            if res.returncode == 0:
-                callback_log(f"[OK] Disk {disk_id} wipe completed successfully.", "success")
-                return True
-            callback_log(f"[ERR] Disk {disk_id} error: {res.stderr[:50]}", "error")
-            return False
-        finally:
-            if tmp_path and os.path.exists(tmp_path):
-                try: os.remove(tmp_path)
-                except Exception: pass
