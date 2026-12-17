@@ -1,0 +1,96 @@
+# DiskWiper
+# Copyright (C) 2026 AloneBown
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+# See the GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+# DO NOT REMOVE THIS HEADER
+
+import os, subprocess, tempfile
+from disk_safety import system_disk_numbers, still_same_disk
+from erase import overwrite
+
+FS = {"ntfs", "fat32", "exfat", "raw"}
+
+def build_script(number, layout):
+    cmds = [f"select disk {int(number)}", "clean"]
+    if len(layout) > 1:
+        cmds.append("convert gpt")
+    for i, (size, fs, label) in enumerate(layout):
+        fs = fs.lower()
+        if fs not in FS:
+            raise ValueError(f"Неизвестная ФС: {fs}")
+        if size is None and i != len(layout) - 1:
+            raise ValueError("«Всё оставшееся» возможно только для последнего раздела")
+        create = "create partition primary" + (f" size={int(size)}" if size else "")
+        # RAW: create the partition without formatting or a drive letter
+        if fs == "raw":
+            cmds.append(create)
+            continue
+        label = label or ""  # no label: Windows shows its default name
+        label = label.replace('"', "").replace("\n", " ")[:11 if fs != "ntfs" else 32]
+        cmds.append(create)
+        cmds.append(f"format fs={fs} quick" + (f' label="{label}"' if label else ""))
+        cmds.append("assign")
+    return "\n".join(cmds + ["exit"])
+
+def _diskpart(core, script):
+    fd, path = tempfile.mkstemp(suffix=".txt")
+    try:
+        with os.fdopen(fd, "w", encoding="cp866", errors="replace") as f:
+            f.write(script)
+        return subprocess.run(["diskpart", "/s", path], capture_output=True, text=True,
+                              encoding="cp866", creationflags=core.CREATE_NO_WINDOW)
+    finally:
+        os.remove(path)
+
+def fmt_time(seconds):
+    return f"{seconds // 3600}:{seconds // 60 % 60:02}:{seconds % 60:02}"
+
+def wipe_disk(core, disk, layout, log, method="quick", cancel=None, status=lambda text, eta: None):
+    num = int(disk["Number"])
+    # Safety: never touch the system disk, and re-check identity before writing
+    system = system_disk_numbers(core)
+    if system is None or num in system:
+        log(f"[ERR] Disk {num}: системный диск или проверка не удалась.", "error")
+        return False
+    script = build_script(num, layout)
+    if cancel and cancel.is_set():
+        return False
+    if not still_same_disk(core, disk):
+        log(f"[ERR] Disk {num}: накопитель сменился, обновите список.", "error")
+        return False
+    log(f"[*] Disk {num}: старт", "info")
+    if method != "quick":
+        if _diskpart(core, f"select disk {num}\nclean\nexit").returncode != 0:
+            log(f"[ERR] Disk {num}: clean не выполнен", "error")
+            return False
+        def progress(n, total, pct, eta, milestone):
+            text = f"{n}/{total} {pct}% ETA {fmt_time(eta)}"
+            status(text, eta)
+            if milestone:
+                log(f"[*] Disk {num}: {text}", "info")
+        try:
+            overwrite(num, int(disk["Size"]), method, cancel,
+                      progress,
+                      lambda: still_same_disk(core, disk))
+        except OSError as e:
+            log(f"[ERR] Disk {num}: перезапись не завершена: {e}", "error")
+            return False
+        if not still_same_disk(core, disk):
+            log(f"[ERR] Disk {num}: накопитель сменился, разметка отменена.", "error")
+            return False
+    res = _diskpart(core, script)
+    ok = res.returncode == 0
+    tail = "" if ok else " " + res.stdout.strip()[-300:]
+    log(f"[{'OK' if ok else 'ERR'}] Disk {num}{tail}", "success" if ok else "error")
+    return ok

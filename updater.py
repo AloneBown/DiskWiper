@@ -25,7 +25,6 @@ from tkinter import messagebox
 import config
 
 def check_for_updates(app_instance):
-    # Asynchronous GitHub API polling
     def fetch_update():
         try:
             url = f"https://api.github.com/repos/{config.GITHUB_REPO}/releases/latest"
@@ -59,7 +58,6 @@ def _prompt_update(app_instance, latest_version, download_url, release_url):
             webbrowser.open(release_url)
 
 def _perform_auto_update(app_instance, download_url):
-    # Self-destructing batch script mechanism for hot-swapping executables
     app_instance.ref_btn.configure(state="disabled")
     app_instance.wipe_btn.configure(state="disabled")
     app_instance.log("[*] Downloading update from GitHub... Please wait.", "info")

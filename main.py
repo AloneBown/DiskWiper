@@ -21,56 +21,81 @@ from tkinter import messagebox
 import customtkinter as ctk
 
 import config
+import theme
 from core import DiskCore
 from ui import SmartInfoWindow, SettingsFrame
+from disk_safety import system_disk_numbers, disk_key, Selection
+from partition import wipe_disk, build_script, fmt_time
+from jobs import DiskJobs
+from report import text_1c, copy_to_clipboard
+from speedtest import speed_test
+from layout_editor import LayoutEditor
+import i18n
+from i18n import t
 
 ctk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("blue")
+theme.apply()
 
 class DiskWiperGUI(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title(config.APP_NAME)
+        theme.set_icon(self)
         self.core = DiskCore()
-        self.checkboxes, self.is_wiping, self.refreshing = {}, False, False
-        self.settings = {'usb': True, 'details': False, 'disk0': False, 'debug': False, 'window_size': '850x700'}
+        self.checkboxes, self.refreshing = {}, False
+        self.disks, self.system_disks, self.titles = [], set(), {}
+        self.selection, self.jobs, self.fs_choice, self.grades = Selection(), DiskJobs(), {}, {}
+        self.batch_total = self.batch_done = 0
+        self.settings = {'usb': True, 'details': False, 'disk0': False, 'debug': False, 'window_size': '850x700', 'lang': 'ru', 'fs': 'NTFS', 'method': 'quick'}
+        self.cancel = threading.Event()
+        self.layout = []
+        self.status, self.names = {}, {}
         self.app_dir = os.path.join(os.environ.get('APPDATA', ''), config.APP_NAME)
         self.config_file = os.path.join(self.app_dir, config.CONFIG_NAME)
         
         self.load_settings()
+        self.minsize(700, 500)
+        i18n.LANG = self.settings['lang']
         self.geometry(self.settings.get('window_size', '850x700'))
         
         self.settings_overlay = SettingsFrame(self)
         self._setup_ui()
         self.after(100, self.refresh)
+        self.protocol("WM_DELETE_WINDOW", self._on_close)
         
         self._check_for_updates()
         self._update_smart_db()
         threading.Thread(target=self._auto_refresh_loop, daemon=True).start()
 
+    def _button(self, parent, text, command, width=60, **kw):
+        kw.setdefault("fg_color", config.SURFACE_HOVER)
+        return ctk.CTkButton(parent, text=text, command=command, width=width, height=26, corner_radius=5, font=(config.FONT, 12), **kw)
+
     def _setup_ui(self):
-        head = ctk.CTkFrame(self, fg_color="transparent")
-        head.pack(fill="x", padx=20, pady=10)
-        ctk.CTkLabel(head, text=config.APP_NAME.upper(), font=("Roboto", 26, "bold"), text_color=config.COLOR_INFO).pack(side="left")
-        ctk.CTkButton(head, text="⚙ Settings", width=90, command=self.settings_overlay.show).pack(side="right")
-        
-        self.scroll = ctk.CTkScrollableFrame(self, label_text="Drive Inventory")
-        self.scroll.pack(fill="both", expand=True, pady=10, padx=20)
-        
-        self.prog_lbl = ctk.CTkLabel(self, text="Ready", font=("Roboto", 12)); self.prog_lbl.pack()
-        self.bar = ctk.CTkProgressBar(self); self.bar.set(0); self.bar.pack(fill="x", padx=20, pady=5)
-        
-        btns = ctk.CTkFrame(self, fg_color="transparent"); btns.pack(pady=15)
-        self.m_cb = ctk.CTkCheckBox(btns, text="", width=30, command=self._toggle_all); self.m_cb.grid(row=0, column=0, padx=10)
-        self.ref_btn = ctk.CTkButton(btns, text="Refresh", width=130, command=self.refresh); self.ref_btn.grid(row=0, column=1, padx=5)
-        self.wipe_btn = ctk.CTkButton(btns, text="WIPE", width=160, fg_color="#a10000", font=("Roboto", 13, "bold"), command=self.confirm_wipe); self.wipe_btn.grid(row=0, column=2, padx=5)
-        
-        self.log_box = ctk.CTkTextbox(self, height=120, font=("Consolas", 11), state="disabled")
-        self.log_box.pack(fill="x", pady=10, padx=20)
+        head = ctk.CTkFrame(self, fg_color="transparent"); head.pack(fill="x", padx=10, pady=(8, 4))
+        ctk.CTkLabel(head, text=config.APP_NAME, font=(config.FONT, 17, "bold")).pack(side="left")
+        ctk.CTkLabel(head, text=f"v{config.VERSION} by AloneBown", font=(config.FONT, 10), text_color=config.MUTED).pack(side="left", padx=8)
+        self._button(head, t("⚙ Settings"), self.settings_overlay.show, 100).pack(side="right")
+        self.ref_btn = self._button(head, t("Refresh"), self.manual_refresh, 100); self.ref_btn.pack(side="right", padx=6)
+
+        self.log_box = ctk.CTkTextbox(self, height=90, font=("Consolas", 11), fg_color=config.SURFACE, state="disabled")
+        self.log_box.pack(side="bottom", fill="x", padx=10, pady=(4, 8))
         for tag, color in [("info", config.COLOR_INFO), ("success", config.COLOR_SUCCESS), ("error", config.COLOR_CRITICAL), ("debug", "gray")]: self.log_box._textbox.tag_config(tag, foreground=color)
-        
-        footer = ctk.CTkFrame(self, fg_color="transparent"); footer.pack(fill="x", side="bottom", pady=(0, 5), padx=20)
-        ctk.CTkLabel(footer, text=f"{config.APP_NAME} v{config.VERSION} | Created by AloneBown", font=("Roboto", 10), text_color="gray").pack(side="right")
+
+        bar = ctk.CTkFrame(self, fg_color="transparent"); bar.pack(side="bottom", fill="x", padx=10, pady=4)
+        self.m_cb = ctk.CTkCheckBox(bar, text=t("All"), width=60, checkbox_width=18, checkbox_height=18, command=self._toggle_all); self.m_cb.pack(side="left", padx=(10, 6))
+        self._button(bar, t("Partitions"), self.edit_layout, 100).pack(side="left")
+        methods = {m: t(n) for m, n in (("quick", "Quick"), ("zero", "Zeros"), ("random", "Random"), ("three", "3 passes"))}
+        menu = ctk.CTkOptionMenu(bar, values=list(methods.values()), width=120, height=26, command=lambda v: self._choose_method(next(m for m in methods if methods[m] == v)))
+        menu.set(methods.get(self.settings.get('method'), methods['quick'])); menu.pack(side="left", padx=6)
+        self._button(bar, t("Stop"), self.stop_wipe, 60).pack(side="left")
+        self.wipe_btn = self._button(bar, t("WIPE"), self.confirm_wipe, 130, fg_color=config.DANGER, hover_color=config.DANGER_HOVER); self.wipe_btn.pack(side="right")
+        self.prog_lbl = ctk.CTkLabel(bar, text=t("Ready"), font=(config.FONT, 11), text_color=config.MUTED); self.prog_lbl.pack(side="right", padx=10)
+        self.bar = ctk.CTkProgressBar(bar, height=6); self.bar.set(0); self.bar.pack(side="left", fill="x", expand=True, padx=(12, 0))
+
+        self.scroll = ctk.CTkScrollableFrame(self, fg_color="transparent")
+        self.scroll.pack(fill="both", expand=True, padx=4)
 
     def _check_for_updates(self):
         def fetch():
@@ -84,7 +109,6 @@ class DiskWiperGUI(ctk.CTk):
         threading.Thread(target=fetch, daemon=True).start()
 
     def _update_smart_db(self):
-        # Silent SMART DB update from GitHub
         def fetch():
             try:
                 with urllib.request.urlopen(urllib.request.Request(f"https://raw.githubusercontent.com/{config.GITHUB_REPO}/main/smart_db.json", headers={'User-Agent': config.APP_NAME}), timeout=5) as r:
@@ -109,62 +133,246 @@ class DiskWiperGUI(ctk.CTk):
         except Exception: pass
 
     def _auto_refresh_loop(self):
-        # Passive hardware polling
         while True:
             time.sleep(15)
-            if not self.is_wiping and not self.refreshing: self.after(0, self.refresh)
+            self.after(0, self.refresh)
 
+    def manual_refresh(self):
+        self.grades.clear()
+        self.refresh()
+
+    # Scanning runs in the background; widgets are updated only via after()
     def refresh(self):
-        if self.refreshing or self.is_wiping: return
+        if self.refreshing: return
         self.refreshing = True
-        self.ref_btn.configure(state="disabled", text="Scanning...")
+        self.ref_btn.configure(state="disabled", text=t("Scanning..."))
         if self.settings.get('debug'): self.log("[DEBUG] Scanning...", "debug")
-        threading.Thread(target=lambda: self.after(0, self._rebuild_list, self.core.get_disk_list(self.settings.get('usb', True), self.settings.get('disk0', False))), daemon=True).start()
-        
+        usb, show_system = self.settings.get('usb', True), self.settings.get('disk0', False)
 
-    def _rebuild_list(self, disks):
+        def scan():
+            disks, system = [], set()
+            try:
+                system = system_disk_numbers(self.core)
+                disks = self.core.get_disk_list(usb, show_disk0=True)
+                if system is None:
+                    self.log("[ERR] " + t("Cannot detect the system disk, wiping is blocked."), "error")
+                    system = {int(d['Number']) for d in disks}
+                elif not show_system:
+                    disks = [d for d in disks if int(d['Number']) not in system]
+            finally:
+                self.after(0, self._rebuild_list, disks, system or set())
+        threading.Thread(target=scan, daemon=True).start()
+
+    def _rebuild_list(self, disks, system):
         for c in self.scroll.winfo_children(): c.destroy()
-        self.checkboxes.clear()
-        
+        self.checkboxes.clear(); self.titles.clear()
+        self.disks, self.system_disks = disks, system
+        checked = self.selection.restore(disks)
+        details = self.settings.get('details')
+        if not disks:
+            ctk.CTkLabel(self.scroll, text=t("No drives. Connect one and press Refresh."), text_color=config.MUTED).pack(pady=40)
+
         for d in disks:
-            row = ctk.CTkFrame(self.scroll, fg_color="transparent"); row.pack(fill="x", pady=4, padx=5)
-            label = f"Disk {d['Number']} | {round(int(d['Size']) / (1024**3))} GB | {d['FriendlyName'][:20]}"
-            if self.settings.get('details'): label += f"\n   > SN: {d.get('SerialNumber', 'N/A').strip()} | FS: {d.get('FileSystem', 'RAW')}"
-            
-            cb = ctk.CTkCheckBox(row, text=label, font=("Roboto", 11 if self.settings.get('details') else 12))
-            cb.pack(side="left", padx=5)
-            if str(d['Number']) == '0': cb.configure(state="disabled", text_color="orange")
-            
-            ctk.CTkButton(row, text="SMART", width=55, height=24, fg_color="#333", command=lambda n=d['Number'], fn=d['FriendlyName']: SmartInfoWindow(self, n, fn)).pack(side="right", padx=2)
-            fs = ctk.CTkOptionMenu(row, values=["NTFS", "FAT32", "exFAT"], width=75, height=24); fs.set("NTFS"); fs.pack(side="right", padx=2)
-            self.checkboxes[d['Number']] = (cb, fs)
-            
-        self.ref_btn.configure(state="normal", text="Refresh")
+            num, key = d['Number'], disk_key(d)
+            locked, busy = int(num) in system, num in self.jobs.busy
+            row = ctk.CTkFrame(self.scroll, corner_radius=6); row.pack(fill="x", pady=2, padx=2)
+
+            state = "disabled" if busy else "normal"
+            self._button(row, "Speed" if i18n.LANG == "en" else t("Speed"), lambda d=d: self.run_speed(d), 70, state="disabled" if locked else state).pack(side="right", padx=(2, 6), pady=4)
+            self._button(row, "1С", lambda d=d: self.show_1c(d), 34).pack(side="right", padx=2)
+            self._button(row, "SMART", lambda n=num, fn=d['FriendlyName']: SmartInfoWindow(self, n, fn), 56).pack(side="right", padx=2)
+            fs = ctk.CTkOptionMenu(row, values=["NTFS", "FAT32", "exFAT"], width=78, height=26, command=lambda v, k=key: self._choose_fs(k, v))
+            fs.set(self.fs_choice.setdefault(key, self.settings.get('fs', 'NTFS'))); fs.pack(side="right", padx=6)
+
+            cb = ctk.CTkCheckBox(row, text="", width=24, checkbox_width=18, checkbox_height=18)
+            cb.configure(command=lambda d=d, cb=cb: self.selection.set(d, bool(cb.get())))
+            cb.pack(side="left", padx=(10, 2))
+            if num in checked and not locked and not busy: cb.select()
+            if locked or busy: cb.configure(state="disabled")
+
+            badge = None
+            if not details:
+                badge = ctk.CTkLabel(row, text="…", width=34, height=24, corner_radius=5, font=(config.FONT, 13, "bold"))
+                badge.pack(side="left", padx=(0, 8))
+
+            info_box = ctk.CTkFrame(row, fg_color="transparent"); info_box.pack(side="left", fill="x", expand=True)
+            name = ctk.CTkLabel(info_box, text=self._label(d), height=18, anchor="w", font=(config.FONT, 12), text_color="orange" if locked else config.TEXT)
+            name.pack(fill="x")
+            self.names[num] = (name, d)
+            name.bind("<Button-1>", lambda _, cb=cb: cb.toggle())
+            grade_lbl = badge
+            if details:
+                line = ctk.CTkFrame(info_box, fg_color="transparent"); line.pack(fill="x")
+                meta = f"SN: {(d.get('SerialNumber') or 'N/A').strip()} | FS: {d.get('FileSystem', 'RAW')} | "
+                ctk.CTkLabel(line, text=meta, height=16, font=(config.FONT, 11), text_color=config.MUTED).pack(side="left")
+                grade_lbl = ctk.CTkLabel(line, text="…", height=16, font=(config.FONT, 11, "bold"))
+                grade_lbl.pack(side="left")
+
+            self.checkboxes[num] = (cb, fs)
+            self.titles[key] = (grade_lbl, badge is not None)
+            self._update_label(key)
+
+        self.ref_btn.configure(state="normal", text=t("Refresh"))
         self.refreshing = False
+        missing = [d for d in disks if disk_key(d) not in self.grades]
+        if missing: threading.Thread(target=self._load_grades, args=(missing,), daemon=True).start()
+
+    def _label(self, d):
+        mark = "⏳ " if d['Number'] in self.jobs.busy else "🔒 " if int(d['Number']) in self.system_disks else ""
+        if d['Number'] in self.status: mark += self.status[d['Number']][0] + " | "
+        return f"{mark}{str(d['FriendlyName'])[:40]}   {round(int(d['Size']) / (1024**3))} GB, Disk {d['Number']}"
+
+    def _grade(self, d):
+        info = self.core.calculate_grade(self.core.get_detailed_smart(d['Number']), d)
+        self.grades[disk_key(d)] = info
+        return info
+
+    def _load_grades(self, disks):
+        for d in disks:
+            if d['Number'] in self.jobs.busy: continue
+            try: self._grade(d)
+            except Exception as e:
+                self.log(f"[DEBUG] SMART Disk {d['Number']}: {e}", "debug")
+                continue
+            self.after(0, self._update_label, disk_key(d))
+
+    def _update_label(self, key):
+        item, info = self.titles.get(key), self.grades.get(key)
+        if not item or not info or not item[0].winfo_exists(): return
+        label, is_badge = item
+        grade = info['grade']
+        color = config.GRADE_COLORS.get(grade, config.MUTED)
+        if is_badge: label.configure(text=grade, fg_color=color, text_color=config.BG)
+        else: label.configure(text=f"{t('Class')}: {grade}", text_color=color)
+
+    def show_1c(self, d):
+        def work():
+            info = self.grades.get(disk_key(d)) or self._grade(d)
+            text = "\n".join(text_1c(d, info))
+            self.after(0, copy_to_clipboard, self, text)
+            self.log(f"[OK] {t('Copied for 1C')}:\n{text}", "success")
+        threading.Thread(target=work, daemon=True).start()
+
+    def run_speed(self, d):
+        num = d['Number']
+        def task():
+            letter = self.core._run_ps(f"(Get-Partition -DiskNumber {int(num)} | Where-Object DriveLetter | Select-Object -First 1).DriveLetter")
+            if not letter: raise OSError(t("no partition with a drive letter"))
+            return speed_test(letter)
+        def done(n, result, err):
+            if err: self.log(f"[ERR] Disk {n} speed test: {err}", "error")
+            else: self.log(f"[OK] Disk {n}: " + t("read {r} MB/s, write {w} MB/s", r=result[0], w=result[1]), "success")
+            self.refresh()
+        if self.jobs.start(self, num, task, done):
+            self.log(f"[*] Disk {num}: {t('speed test (1 GB)...')}", "info")
+            self.refresh()
 
     def log(self, msg, level="default"): 
         if level != "debug" or self.settings.get('debug'): self.after(0, lambda: (self.log_box.configure(state="normal"), self.log_box.insert("end", f"{msg}\n", level), self.log_box.configure(state="disabled"), self.log_box.see("end")))
 
+    def _choose_fs(self, key, value):
+        self.fs_choice[key] = self.settings['fs'] = value
+        self.save_settings(refresh_ui=False)
+
+    def _choose_method(self, method):
+        self.settings['method'] = method
+        self.save_settings(refresh_ui=False)
+
+    def stop_wipe(self):
+        if self.jobs.busy and messagebox.askyesno(t("Stop"), t("Stop all wipe operations?")):
+            self.cancel.set()
+            self.cancel = threading.Event()
+
     def _toggle_all(self):
         s = self.m_cb.get()
-        for cb, _ in self.checkboxes.values(): cb.select() if s and cb.cget("state") != "disabled" else cb.deselect()
+        for d in self.disks:
+            cb = self.checkboxes[d['Number']][0]
+            if cb.cget("state") == "disabled": continue
+            cb.select() if s else cb.deselect()
+            self.selection.set(d, bool(s))
+
+    def edit_layout(self):
+        sizes = [int(d['Size']) for d in self.disks if self.checkboxes[d['Number']][0].get()]
+        LayoutEditor(self, self.layout, min(sizes, default=500 * 1024**3), lambda v: setattr(self, 'layout', v))
+
+    # Convert percentages to MB for a specific disk
+    def _disk_layout(self, d):
+        total = int(d['Size']) // 1024**2
+        parts = self.layout or [(None, self.checkboxes[d['Number']][1].get().lower(), None)]
+        result, used = [], 0
+        for pct, fs, label in parts:
+            mb = None if pct is None else total * pct // 100
+            if fs == "fat32" and (mb or total - used) > 32768:
+                raise ValueError(f"Disk {d['Number']}: " + t("FAT32 partition is larger than 32 GB"))
+            used += mb or 0
+            result.append((mb, fs, label))
+        return result
+
+    def set_language(self, code):
+        self.settings['lang'] = i18n.LANG = code
+        self.save_settings(refresh_ui=False)
+        history = self.log_box.get("1.0", "end-1c")
+        for w in self.winfo_children(): w.destroy()
+        self.settings_overlay = SettingsFrame(self)
+        self._setup_ui()
+        self.log_box.configure(state="normal"); self.log_box.insert("end", history + "\n"); self.log_box.configure(state="disabled")
+        self._rebuild_list(self.disks, self.system_disks)
+        self._progress()
+        self.settings_overlay.show()
 
     def confirm_wipe(self):
-        targets = [(k, v[1].get()) for k, v in self.checkboxes.items() if v[0].get() and v[0].cget("state") != "disabled"]
-        if not targets: return messagebox.showwarning("Warning", "Select at least one drive.")
-        if any(str(k) == '0' for k, _ in targets): return messagebox.showerror("CRITICAL ERROR", "Wiping Disk 0 is prohibited!")
-        if messagebox.askyesno("DANGER", f"Wipe {len(targets)} drive(s)? ALL DATA WILL BE LOST!"): 
-            self.is_wiping = True
-            self.ref_btn.configure(state="disabled"); self.wipe_btn.configure(state="disabled")
-            self.log(f"[*] Started mass-wipe for {len(targets)} drives.", "info")
-            threading.Thread(target=self._wipe_worker, args=(targets,), daemon=True).start()
+        targets = [d for d in self.disks
+                   if d['Number'] not in self.jobs.busy and int(d['Number']) not in self.system_disks
+                   and self.checkboxes[d['Number']][0].get()]
+        if not targets: return messagebox.showwarning(t("Warning"), t("Select at least one drive."))
+        try:
+            layouts = {d['Number']: self._disk_layout(d) for d in targets}
+        except ValueError as e:
+            return messagebox.showerror(t("Partitions"), str(e))
+        names = "\n".join(f"Disk {d['Number']}: {d['FriendlyName']} ({round(int(d['Size']) / (1024**3))} GB), {'+'.join(fs.upper() for _, fs, _ in layouts[d['Number']])}" for d in targets)
+        method = self.settings.get('method', 'quick')
+        names += "\n\n" + t({"quick": "Quick", "zero": "Zeros", "random": "Random", "three": "3 passes"}.get(method, "Quick"))
+        plan = " + ".join(f"{'rest' if p is None else f'{p}%'} {fs.upper()}" for p, fs, _ in self.layout) or t("one partition")
+        if not messagebox.askyesno(t("DANGER"), f"{t('Wipe {n} drive(s)?', n=len(targets))}\n\n{names}\n\n{t('Partitions')}: {plan}\n\n{t('ALL DATA WILL BE LOST!')}"): return
+        
+        if not self.jobs.busy: self.batch_total = self.batch_done = 0
+        for d in targets:
+            layout = layouts[d['Number']]
+            def task(d=d, layout=layout, method=method, cancel=self.cancel):
+                status = lambda text, eta, n=d['Number']: self.after(0, self._set_status, n, text, eta)
+                return wipe_disk(self.core, d, layout, self.log, method, cancel, status)
+            if self.jobs.start(self, d['Number'], task, self._wipe_done):
+                self.batch_total += 1
+                self.selection.set(d, False)
+        self._progress()
+        self.refresh()
 
-    def _wipe_worker(self, targets):
-        # Asynchronous execution of destructive commands
-        for i, (did, fs) in enumerate(targets, 1):
-            self.core.wipe_disk(did, fs, self.log)
-            self.after(0, lambda p=i/len(targets): (self.bar.set(p), self.prog_lbl.configure(text=f"Progress: {int(p*100)}%")))
-        self.after(0, lambda: (setattr(self, 'is_wiping', False), self.ref_btn.configure(state="normal"), self.wipe_btn.configure(state="normal"), messagebox.showinfo("Task Done", "Drive cleaning finished."), self.refresh()))
+    def _wipe_done(self, number, ok, err):
+        if err: self.log(f"[ERR] Disk {number}: {err}", "error")
+        self.status.pop(number, None)
+        self.batch_done += 1
+        self._progress()
+        self.refresh()
+
+    def _set_status(self, num, text, eta):
+        if num not in self.jobs.busy: return
+        self.status[num] = (text, eta)
+        item = self.names.get(num)
+        if item and item[0].winfo_exists(): item[0].configure(text=self._label(item[1]))
+        self._progress()
+
+    def _total_eta(self):
+        return f", ETA {fmt_time(max(e for _, e in self.status.values()))}" if self.status else ""
+
+    def _progress(self):
+        if not self.batch_total: return
+        p = min(1, self.batch_done / self.batch_total)
+        self.bar.set(p); self.prog_lbl.configure(text=f"{t('Wipe')}: {self.batch_done}/{self.batch_total}" + self._total_eta())
+
+    def _on_close(self):
+        if self.jobs.busy and not messagebox.askyesno("DiskWiper", t("Operations are still running. Close anyway?")): return
+        self.cancel.set()
+        self.destroy()
 
 if __name__ == "__main__":
     app = DiskWiperGUI()
