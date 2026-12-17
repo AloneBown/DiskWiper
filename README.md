@@ -9,7 +9,7 @@ Windows GUI utility for disk wiping, partitioning, diagnostics, and speed testin
 - **Partition Layout:** Slider editor for up to 6 partitions (`NTFS`, `FAT32`, `exFAT`, `RAW`) by percentage. Blocks FAT32 > 32 GB. Uses default Windows volume names unless custom labels are set.
 - **Speed Test:** Sequential read/write benchmark (1 GB temp file, bypasses Windows cache).
 - **Inventory & 1C:** QR code generation + one-click clipboard copy for 1C (`Model - SN` and `Класс (X), YН, Z%` with downgrade reasons).
-- **Safety:** Locks the active OS drive (`IsBoot` / `IsSystem` / `SystemDrive`), not hardcoded Disk 0. Re-verifies disk identity before wiping.
+- **Safety:** Locks the active OS drive (`IsBoot` / `IsSystem` / `SystemDrive`). Re-verifies disk identity before wiping.
 - **UI & Config:** Compact dark theme, EN/RU/UK languages (UI + S.M.A.R.T.), saves preferences in `%APPDATA%\DiskWiper\config.json`.
 
 ## Usage
