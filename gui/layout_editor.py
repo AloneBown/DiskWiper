@@ -16,7 +16,7 @@
 # DO NOT REMOVE THIS HEADER
 
 import customtkinter as ctk
-from i18n import t
+from gui.i18n import t
 
 COLORS = ["#3b8ed0", "#2eb82e", "#ff9933", "#a070d0", "#ffcc00", "#d06090"]
 
@@ -24,6 +24,7 @@ COLORS = ["#3b8ed0", "#2eb82e", "#ff9933", "#a070d0", "#ffcc00", "#d06090"]
 class LayoutEditor(ctk.CTkToplevel):
     def __init__(self, parent, layout, disk_bytes, on_save):
         super().__init__(parent)
+        self.transient(parent)
         self.title(t("Partitions")); self.geometry("660x420")
         self.gb, self.on_save = disk_bytes / 1024**3, on_save
         self.parts = [[p or 0, fs, label or ""] for p, fs, label in layout] or [[0, "ntfs", ""]]
@@ -33,7 +34,7 @@ class LayoutEditor(ctk.CTkToplevel):
         for text, cmd in (("Add partition", self.add), ("Reset", lambda: self.close([])), ("Save", self.save)):
             ctk.CTkButton(foot, text=t(text), command=cmd).pack(side="left", padx=5)
         self.render()
-        self.after(100, self.grab_set)
+        self.after(100, self.lift)
 
     def sizes(self):
         head = [p[0] for p in self.parts[:-1]]

@@ -1,32 +1,22 @@
 ---
 name: Bug report
-about: Create a report to help us improve
-title: "[BUG] "
-labels: Bug
-assignees: ''
-
+about: Something does not work as expected
+title: "[Bug] "
+labels: bug
 ---
-
-**Describe the bug**
-A clear and concise description of what the bug is.
-
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
-
-**Expected behavior**
-A clear and concise description of what you expected to happen.
-
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
-
-**Desktop (please complete the following information):**
- - OS: [e.g. iOS]
- - Version [e.g. 22]
- - Add a screenshot of debug info in settings tab
-
-**Additional context**
-Add any other context about the problem here.
+ 
+**What happened**
+<!-- What you did and what went wrong -->
+ 
+**Expected behaviour**
+ 
+**Environment**
+- DiskWiper version:
+- Windows version:
+- Drive: model and bus type (SATA / NVMe / USB), via USB enclosure? yes/no
+- Run as administrator: yes/no
+ 
+**Logs / diagnostics**
+<!-- For SMART problems run `python -m tools.nvme_diag` as administrator and attach nvme_diag.txt.
+     Paste the program log (enable "Debug Logging" in settings). Do not post data from drives you do not own. -->
+ 

@@ -16,7 +16,9 @@
 # DO NOT REMOVE THIS HEADER
 
 import subprocess, os, sys, json, re
-from nvme import smart_attributes
+from backend.nvme import smart_attributes
+from backend import smartctl
+import config
 
 SMART_NAMES = {
     1: "Raw Read Error Count", 2: "Throughput Performance", 3: "Spin-Up Time", 4: "Start Stop Count",
@@ -72,8 +74,7 @@ class DiskCore:
             self.load_smart_db(self._get_resource_path("smart_db.json"))
 
     def _get_resource_path(self, relative_path):
-        base_path = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
-        return os.path.join(base_path, relative_path)
+        return config.resource_path(relative_path)
 
     def load_smart_db(self, path):
         try:
@@ -125,7 +126,9 @@ class DiskCore:
         disk = next((d for d in self.disks if str(d['Number']) == str(disk_number)), {})
         # Direct NVMe read first; RAID bus is included because of Intel RST/VMD
         data = smart_attributes(disk_number) if disk.get('BusType') != 'USB' else []
-        data = data or self._get_smart_legacy(disk_number) or self._get_smart_fallback(disk_number)
+        data = data or self._get_smart_legacy(disk_number)
+        # smartmontools covers USB bridges and RAID controllers that the direct methods cannot read
+        data = data or self._get_smart_smartctl(disk_number, disk.get('BusType') == 'USB') or self._get_smart_fallback(disk_number)
         if data:
             existing_ids = {d.get('ID') for d in data}
             if 5 not in existing_ids:
@@ -135,6 +138,12 @@ class DiskCore:
                 
             data.sort(key=lambda x: int(x.get('ID')) if isinstance(x.get('ID'), (int, str)) and str(x.get('ID')).isdigit() else 999)
         return data
+
+    def _get_smart_smartctl(self, disk_number, usb):
+        result = smartctl.read(disk_number, usb)
+        if not result: return []
+        kind, rows = result
+        return self._decorate_ata(rows, disk_number) if kind == "ata" else rows
 
     def _get_smart_fallback(self, disk_number):
         ps_cmd = (
@@ -185,6 +194,13 @@ class DiskCore:
         try:
             raw_list = json.loads(output)
             raw_list = raw_list if isinstance(raw_list, list) else [raw_list]
+        except Exception:
+            return []
+        return self._decorate_ata(raw_list, disk_number)
+
+    def _decorate_ata(self, raw_list, disk_number):
+        # Names, SSD detection and raw decoding shared by WMI and smartctl data
+        try:
             disk_info = next((d for d in self.disks if str(d['Number']) == str(disk_number)), None)
             
             friendly_name = str(disk_info.get("FriendlyName", "")) if disk_info else ""

@@ -20,9 +20,8 @@ import tkinter as tk
 import customtkinter as ctk
 import qrcode
 import config
-from i18n import t, attr as tr_attr
-import i18n
-
+from gui.i18n import t, attr as tr_attr
+from gui import i18n
 class SmartInfoWindow(ctk.CTkToplevel):
     def __init__(self, parent, disk_id, disk_name):
         super().__init__(parent)
@@ -117,23 +116,60 @@ class SmartInfoWindow(ctk.CTkToplevel):
         ctk.CTkLabel(qw, image=self.img_ctk, text="").pack(pady=10)
         ctk.CTkLabel(qw, text=qr_str.replace(',', ', '), font=("Consolas", 10), justify="left").pack(pady=10)
 
-class SettingsFrame(ctk.CTkFrame):
+class SettingsWindow(ctk.CTkToplevel):
+    WIDTH, HEIGHT = 420, 480
+
     def __init__(self, parent):
-        super().__init__(parent, corner_radius=15, border_width=2, border_color="#333")
+        super().__init__(parent)
         self.parent = parent
-        ctk.CTkLabel(self, text=t("Settings"), font=("Roboto", 22, "bold")).pack(pady=20)
-        self.usb_sw = ctk.CTkSwitch(self, text=t("Show USB Devices"), command=self._save); self.usb_sw.pack(pady=5, padx=40, anchor="w")
-        self.det_sw = ctk.CTkSwitch(self, text=t("Extended View"), command=self._save); self.det_sw.pack(pady=5, padx=40, anchor="w")
-        self.disk0_sw = ctk.CTkSwitch(self, text=t("Show System Disk (locked)"), command=self._save); self.disk0_sw.pack(pady=5, padx=40, anchor="w")
-        self.debug_sw = ctk.CTkSwitch(self, text=t("Enable Debug Logging"), command=self._save); self.debug_sw.pack(pady=5, padx=40, anchor="w")
-        ctk.CTkLabel(self, text=t("Window Size:"), font=("Roboto", 12)).pack(pady=(15, 0), padx=40, anchor="w")
+        self.transient(parent)  
+        self.title(t("Settings")); self.resizable(False, False)
+        # open centered over the main window
+        x = parent.winfo_x() + (parent.winfo_width() - self.WIDTH) // 2
+        y = parent.winfo_y() + (parent.winfo_height() - self.HEIGHT) // 2
+        self.geometry(f"{self.WIDTH}x{self.HEIGHT}+{max(x, 0)}+{max(y, 0)}")
+
+        ctk.CTkLabel(self, text=t("Settings"), font=(config.FONT, 17, "bold")).pack(anchor="w", padx=16, pady=(14, 6))
+
+        card = self._card(t("Display"))
+        self.usb_sw = self._switch(card, t("Show USB Devices"))
+        self.det_sw = self._switch(card, t("Extended View"))
+        self.disk0_sw = self._switch(card, t("Show System Disk (locked)"))
+
+        card = self._card(t("General"))
         names = {"ru": "Русский", "uk": "Українська", "en": "English"}
-        lang = ctk.CTkOptionMenu(self, values=list(names.values()), command=lambda v: parent.after(10, parent.set_language, next(k for k in names if names[k] == v)))
-        lang.set(names[i18n.LANG]); lang.pack(pady=5, padx=40, anchor="w")
+        lang = ctk.CTkOptionMenu(self._row(card, t("Language")), values=list(names.values()), width=140, height=26,
+                                 command=lambda v: parent.after(10, parent.set_language, next(k for k in names if names[k] == v)))
+        lang.set(names[i18n.LANG]); lang.pack(side="right", padx=12)
         self.size_var = ctk.StringVar(value="850x700")
-        ctk.CTkOptionMenu(self, values=["700x700", "850x700", "1024x800", "1280x900"], variable=self.size_var, command=self._save_size).pack(pady=5, padx=40, anchor="w")
-        ctk.CTkButton(self, text=t("System & Debug Info"), fg_color="#3b8ed0", command=self._show_info).pack(pady=15, padx=40, fill="x")
-        ctk.CTkButton(self, text=t("Close"), fg_color="#444", command=self.hide).pack(side="bottom", pady=25)
+        ctk.CTkOptionMenu(self._row(card, t("Window Size")), values=["700x700", "850x700", "1024x800", "1280x900"],
+                          variable=self.size_var, width=140, height=26, command=self._save_size).pack(side="right", padx=12)
+        self.debug_sw = self._switch(card, t("Enable Debug Logging"))
+
+        foot = ctk.CTkFrame(self, fg_color="transparent"); foot.pack(side="bottom", fill="x", padx=16, pady=14)
+        ctk.CTkButton(foot, text=t("Close"), width=100, height=26, corner_radius=5, command=self.destroy,
+                      fg_color=config.SURFACE_HOVER).pack(side="right")
+        ctk.CTkButton(foot, text=t("System & Debug Info"), height=26, corner_radius=5, command=self._show_info,
+                      fg_color=config.SURFACE_HOVER).pack(side="left")
+        # Tkinter has no real transparency, so the footer is simply drawn in a faint colour
+        info = f"{config.APP_NAME} v{config.VERSION}  ·  {config.AUTHOR}  ·  © {config.YEAR}  ·  {config.LICENSE_NAME}"
+        ctk.CTkLabel(self, text=info, font=(config.FONT, 10), text_color=config.COLOR_FAINT).pack(side="bottom", pady=(0, 8))
+        self._load_state()
+
+    def _card(self, title):
+        ctk.CTkLabel(self, text=title.upper(), font=(config.FONT, 10, "bold"), text_color=config.MUTED).pack(anchor="w", padx=18, pady=(10, 2))
+        card = ctk.CTkFrame(self, corner_radius=8); card.pack(fill="x", padx=14)
+        return card
+
+    def _row(self, card, text):
+        row = ctk.CTkFrame(card, fg_color="transparent"); row.pack(fill="x", pady=4)
+        ctk.CTkLabel(row, text=text, font=(config.FONT, 12), anchor="w").pack(side="left", padx=12)
+        return row
+
+    def _switch(self, card, text):
+        switch = ctk.CTkSwitch(self._row(card, text), text="", width=46, command=self._save)
+        switch.pack(side="right", padx=12)
+        return switch
 
     def _save(self):
         self.parent.settings.update({'usb': bool(self.usb_sw.get()), 'details': bool(self.det_sw.get()), 'disk0': bool(self.disk0_sw.get()), 'debug': bool(self.debug_sw.get())})
@@ -144,13 +180,10 @@ class SettingsFrame(ctk.CTkFrame):
         self.parent.geometry(choice)
         self.parent.save_settings(refresh_ui=False)
 
-    def show(self):
+    def _load_state(self):
         for sw, k in [(self.usb_sw, 'usb'), (self.det_sw, 'details'), (self.disk0_sw, 'disk0'), (self.debug_sw, 'debug')]:
             sw.select() if self.parent.settings.get(k, k=='usb') else sw.deselect()
         self.size_var.set(self.parent.settings.get('window_size', '850x700'))
-        self.place(relx=0.5, rely=0.5, anchor="center", relwidth=0.8, relheight=0.7); self.lift()
-
-    def hide(self): self.place_forget()
 
     def _show_info(self):
         iw = ctk.CTkToplevel(self)

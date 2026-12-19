@@ -16,8 +16,9 @@
 # DO NOT REMOVE THIS HEADER
 
 import os, subprocess, tempfile
-from disk_safety import system_disk_numbers, still_same_disk
-from erase import overwrite
+from backend.disk_safety import system_disk_numbers, still_same_disk
+from backend.erase import overwrite
+from gui.i18n import t
 
 FS = {"ntfs", "fat32", "exfat", "raw"}
 
@@ -28,9 +29,9 @@ def build_script(number, layout):
     for i, (size, fs, label) in enumerate(layout):
         fs = fs.lower()
         if fs not in FS:
-            raise ValueError(f"Неизвестная ФС: {fs}")
+            raise ValueError(f"{t('Unknown file system')}: {fs}")
         if size is None and i != len(layout) - 1:
-            raise ValueError("«Всё оставшееся» возможно только для последнего раздела")
+            raise ValueError(t('Only the last partition can take the remainder'))
         create = "create partition primary" + (f" size={int(size)}" if size else "")
         # RAW: create the partition without formatting or a drive letter
         if fs == "raw":
@@ -61,18 +62,18 @@ def wipe_disk(core, disk, layout, log, method="quick", cancel=None, status=lambd
     # Safety: never touch the system disk, and re-check identity before writing
     system = system_disk_numbers(core)
     if system is None or num in system:
-        log(f"[ERR] Disk {num}: системный диск или проверка не удалась.", "error")
+        log(f"[ERR] Disk {num}: {t('system disk or the safety check failed')}", "error")
         return False
     script = build_script(num, layout)
     if cancel and cancel.is_set():
         return False
     if not still_same_disk(core, disk):
-        log(f"[ERR] Disk {num}: накопитель сменился, обновите список.", "error")
+        log(f"[ERR] Disk {num}: {t('the drive changed, refresh the list')}", "error")
         return False
-    log(f"[*] Disk {num}: старт", "info")
+    log(f"[*] Disk {num}: {t('started')}", "info")
     if method != "quick":
         if _diskpart(core, f"select disk {num}\nclean\nexit").returncode != 0:
-            log(f"[ERR] Disk {num}: clean не выполнен", "error")
+            log(f"[ERR] Disk {num}: {t('clean failed')}", "error")
             return False
         def progress(n, total, pct, eta, milestone):
             text = f"{n}/{total} {pct}% ETA {fmt_time(eta)}"
@@ -84,10 +85,10 @@ def wipe_disk(core, disk, layout, log, method="quick", cancel=None, status=lambd
                       progress,
                       lambda: still_same_disk(core, disk))
         except OSError as e:
-            log(f"[ERR] Disk {num}: перезапись не завершена: {e}", "error")
+            log(f"[ERR] Disk {num}: {t('overwrite did not finish')}: {e}", "error")
             return False
         if not still_same_disk(core, disk):
-            log(f"[ERR] Disk {num}: накопитель сменился, разметка отменена.", "error")
+            log(f"[ERR] Disk {num}: {t('the drive changed, partitioning cancelled')}", "error")
             return False
     res = _diskpart(core, script)
     ok = res.returncode == 0
