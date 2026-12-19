@@ -22,11 +22,7 @@ python main.py
 Build (`build.bat` runs the same; `smartctl/` and `icon.ico` are bundled):
 ```bash
 pip install nuitka zstandard ordered-set
-python -m nuitka --onefile --assume-yes-for-downloads --enable-plugin=tk-inter ^
-  --include-package=customtkinter --include-package-data=customtkinter ^
-  --windows-console-mode=disable --windows-uac-admin --windows-icon-from-ico=icon.ico ^
-  --include-data-files=icon.ico=icon.ico --include-data-files=smart_db.json=smart_db.json ^
-  --include-data-dir=smartctl=smartctl --output-filename=DiskWiper.exe main.py
+python -m nuitka --onefile --mingw64 --assume-yes-for-downloads --enable-plugin=tk-inter --include-package=customtkinter --include-package-data=customtkinter --windows-console-mode=disable --windows-uac-admin --windows-icon-from-ico=icon.ico --include-data-files=icon.ico=icon.ico --include-data-files=smart_db.json=smart_db.json --include-data-dir=smartctl=smartctl --output-filename=DiskWiper.exe main.py
 ```
 
 ## Usage
