@@ -15,23 +15,23 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 # DO NOT REMOVE THIS HEADER
 
-import os, json, time, threading, urllib.request, webbrowser
+import os, json, time, threading, queue, urllib.request, webbrowser
 import tkinter as tk
 from tkinter import messagebox
 import customtkinter as ctk
 
 import config
-import theme
-from core import DiskCore
-from ui import SmartInfoWindow, SettingsFrame
-from disk_safety import system_disk_numbers, disk_key, Selection
-from partition import wipe_disk, build_script, fmt_time
-from jobs import DiskJobs
-from report import text_1c, copy_to_clipboard
-from speedtest import speed_test
-from layout_editor import LayoutEditor
-import i18n
-from i18n import t
+from gui import theme
+from backend.disk_core import DiskCore
+from gui.ui import SmartInfoWindow, SettingsWindow
+from backend.disk_safety import system_disk_numbers, disk_key, Selection
+from backend.partition import wipe_disk, build_script, fmt_time
+from backend.jobs import DiskJobs
+from backend.report import text_1c, copy_to_clipboard
+from backend.speedtest import speed_test
+from gui.layout_editor import LayoutEditor
+from gui import i18n
+from gui.i18n import t
 
 ctk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("blue")
@@ -51,6 +51,8 @@ class DiskWiperGUI(ctk.CTk):
         self.cancel = threading.Event()
         self.layout = []
         self.status, self.names = {}, {}
+        self.events, self._sig, self.grading = queue.Queue(), None, False
+        self.log_history = []
         self.app_dir = os.path.join(os.environ.get('APPDATA', ''), config.APP_NAME)
         self.config_file = os.path.join(self.app_dir, config.CONFIG_NAME)
         
@@ -59,9 +61,10 @@ class DiskWiperGUI(ctk.CTk):
         i18n.LANG = self.settings['lang']
         self.geometry(self.settings.get('window_size', '850x700'))
         
-        self.settings_overlay = SettingsFrame(self)
+        self.settings_win = None
         self._setup_ui()
         self.after(100, self.refresh)
+        self.after(100, self._drain_events)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         
         self._check_for_updates()
@@ -76,7 +79,7 @@ class DiskWiperGUI(ctk.CTk):
         head = ctk.CTkFrame(self, fg_color="transparent"); head.pack(fill="x", padx=10, pady=(8, 4))
         ctk.CTkLabel(head, text=config.APP_NAME, font=(config.FONT, 17, "bold")).pack(side="left")
         ctk.CTkLabel(head, text=f"v{config.VERSION} by AloneBown", font=(config.FONT, 10), text_color=config.MUTED).pack(side="left", padx=8)
-        self._button(head, t("⚙ Settings"), self.settings_overlay.show, 100).pack(side="right")
+        self._button(head, t("⚙ Settings"), self.open_settings, 100).pack(side="right")
         self.ref_btn = self._button(head, t("Refresh"), self.manual_refresh, 100); self.ref_btn.pack(side="right", padx=6)
 
         self.log_box = ctk.CTkTextbox(self, height=90, font=("Consolas", 11), fg_color=config.SURFACE, state="disabled")
@@ -104,7 +107,7 @@ class DiskWiperGUI(ctk.CTk):
                     data = json.loads(r.read().decode())
                     v = data.get("tag_name", "").lstrip("v")
                     if v and v != config.VERSION and [int(x) for x in v.split(".")] > [int(x) for x in config.VERSION.split(".")]:
-                        self.after(500, lambda: messagebox.askyesno("Update", f"New version (v{v}) available!\nOpen download page?") and webbrowser.open(data.get("html_url", "")))
+                        self.ui(lambda: messagebox.askyesno("Update", f"New version (v{v}) available!\nOpen download page?") and webbrowser.open(data.get("html_url", "")))
             except Exception: pass
         threading.Thread(target=fetch, daemon=True).start()
 
@@ -135,7 +138,7 @@ class DiskWiperGUI(ctk.CTk):
     def _auto_refresh_loop(self):
         while True:
             time.sleep(15)
-            self.after(0, self.refresh)
+            self.ui(self.refresh)
 
     def manual_refresh(self):
         self.grades.clear()
@@ -160,7 +163,7 @@ class DiskWiperGUI(ctk.CTk):
                 elif not show_system:
                     disks = [d for d in disks if int(d['Number']) not in system]
             finally:
-                self.after(0, self._rebuild_list, disks, system or set())
+                self.ui(self._on_scan, disks, system or set())
         threading.Thread(target=scan, daemon=True).start()
 
     def _rebuild_list(self, disks, system):
@@ -228,13 +231,19 @@ class DiskWiperGUI(ctk.CTk):
         return info
 
     def _load_grades(self, disks):
+        if self.grading: return
+        self.grading = True
+        try: self._load_grades_inner(disks)
+        finally: self.grading = False
+
+    def _load_grades_inner(self, disks):
         for d in disks:
             if d['Number'] in self.jobs.busy: continue
             try: self._grade(d)
             except Exception as e:
                 self.log(f"[DEBUG] SMART Disk {d['Number']}: {e}", "debug")
                 continue
-            self.after(0, self._update_label, disk_key(d))
+            self.ui(self._update_label, disk_key(d))
 
     def _update_label(self, key):
         item, info = self.titles.get(key), self.grades.get(key)
@@ -249,7 +258,7 @@ class DiskWiperGUI(ctk.CTk):
         def work():
             info = self.grades.get(disk_key(d)) or self._grade(d)
             text = "\n".join(text_1c(d, info))
-            self.after(0, copy_to_clipboard, self, text)
+            self.ui(copy_to_clipboard, self, text)
             self.log(f"[OK] {t('Copied for 1C')}:\n{text}", "success")
         threading.Thread(target=work, daemon=True).start()
 
@@ -267,8 +276,43 @@ class DiskWiperGUI(ctk.CTk):
             self.log(f"[*] Disk {num}: {t('speed test (1 GB)...')}", "info")
             self.refresh()
 
-    def log(self, msg, level="default"): 
-        if level != "debug" or self.settings.get('debug'): self.after(0, lambda: (self.log_box.configure(state="normal"), self.log_box.insert("end", f"{msg}\n", level), self.log_box.configure(state="disabled"), self.log_box.see("end")))
+    # Worker threads never touch widgets: they queue work and the UI thread runs it in small batches
+    def ui(self, fn, *args):
+        self.events.put((fn, args))
+
+    def log(self, msg, level="default"):
+        if level != "debug" or self.settings.get('debug'): self.events.put((None, (msg, level)))
+
+    def _drain_events(self):
+        lines = []
+        for _ in range(200):  # bounded work per tick keeps the window responsive
+            try: fn, args = self.events.get_nowait()
+            except queue.Empty: break
+            if fn is None: lines.append(args); continue
+            try: fn(*args)
+            except Exception as e: lines.append((f"[DEBUG] UI event failed: {e}", "debug"))
+        if lines: self._write_log(lines)
+        self.after(100, self._drain_events)
+
+    def _write_log(self, lines, record=True):
+        self.log_box.configure(state="normal")
+        for msg, level in lines: self.log_box.insert("end", f"{msg}\n", level)
+        extra = int(self.log_box.index("end-1c").split(".")[0]) - 500  # keep the log bounded
+        if extra > 0: self.log_box.delete("1.0", f"{extra + 1}.0")
+        self.log_box.configure(state="disabled"); self.log_box.see("end")
+        if record: self.log_history = (self.log_history + list(lines))[-500:]
+
+    def _on_scan(self, disks, system):
+        # Rebuilding every row on each poll makes the window flicker, so skip it when nothing changed
+        sig = (tuple((disk_key(d), d['Number'], str(d.get('FileSystem')), str(d['FriendlyName'])) for d in disks),
+               frozenset(system), frozenset(self.jobs.busy), self.settings.get('details'), i18n.LANG)
+        if sig != self._sig:
+            self._sig = sig
+            return self._rebuild_list(disks, system)
+        self.ref_btn.configure(state="normal", text=t("Refresh"))
+        self.refreshing = False
+        missing = [d for d in disks if disk_key(d) not in self.grades]
+        if missing: threading.Thread(target=self._load_grades, args=(missing,), daemon=True).start()
 
     def _choose_fs(self, key, value):
         self.fs_choice[key] = self.settings['fs'] = value
@@ -311,14 +355,19 @@ class DiskWiperGUI(ctk.CTk):
     def set_language(self, code):
         self.settings['lang'] = i18n.LANG = code
         self.save_settings(refresh_ui=False)
-        history = self.log_box.get("1.0", "end-1c")
+        history = list(self.log_history)
         for w in self.winfo_children(): w.destroy()
-        self.settings_overlay = SettingsFrame(self)
+        self.settings_win = None
         self._setup_ui()
-        self.log_box.configure(state="normal"); self.log_box.insert("end", history + "\n"); self.log_box.configure(state="disabled")
+        self._write_log(history, record=False)  # replay with the original colours
         self._rebuild_list(self.disks, self.system_disks)
         self._progress()
-        self.settings_overlay.show()
+        self.open_settings()
+
+    def open_settings(self):
+        if self.settings_win is not None and self.settings_win.winfo_exists():
+            self.settings_win.lift(); self.settings_win.focus(); return
+        self.settings_win = SettingsWindow(self)
 
     def confirm_wipe(self):
         targets = [d for d in self.disks
@@ -339,7 +388,7 @@ class DiskWiperGUI(ctk.CTk):
         for d in targets:
             layout = layouts[d['Number']]
             def task(d=d, layout=layout, method=method, cancel=self.cancel):
-                status = lambda text, eta, n=d['Number']: self.after(0, self._set_status, n, text, eta)
+                status = lambda text, eta, n=d['Number']: self.ui(self._set_status, n, text, eta)
                 return wipe_disk(self.core, d, layout, self.log, method, cancel, status)
             if self.jobs.start(self, d['Number'], task, self._wipe_done):
                 self.batch_total += 1

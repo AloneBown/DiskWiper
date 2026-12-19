@@ -33,8 +33,7 @@ def apply():
             ctk.ThemeManager.theme[widget][key] = [value, value]
 
 def icon_path():
-    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(base, "icon.ico")
+    return c.resource_path("icon.ico")
 
 def set_icon(window):
     # customtkinter sets its own icon after 200 ms, so ours has to go later

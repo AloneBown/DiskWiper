@@ -15,10 +15,14 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 # DO NOT REMOVE THIS HEADER
 
+MAX_PARALLEL = 10  # drives processed at the same time
 VERSION = "1.3.0"
 APP_NAME = "DiskWiper"
 CONFIG_NAME = "config.json"
 GITHUB_REPO = "AloneBown/DiskWiper"
+AUTHOR = "AloneBown"
+YEAR = "2026"
+LICENSE_NAME = "GPL v3"
 
 COLOR_CRITICAL = "#ff4d4d"
 COLOR_INFO = "#3b8ed0"
@@ -31,5 +35,12 @@ GRADE_COLORS = {
 }
 BG, SURFACE, SURFACE_HOVER = "#1b1f24", "#252a31", "#323945"
 TEXT, MUTED, ACCENT, ACCENT_HOVER = "#e6e9ed", "#8b95a3", "#2f7d9e", "#3b97bd"
+COLOR_FAINT = "#5a6370"  # dim text on the dark background
 DANGER, DANGER_HOVER = "#b3261e", "#d13a30"
 FONT = "Segoe UI"
+
+import os, sys
+
+def resource_path(name):
+    # Bundled files (icon, SMART database) live next to config.py, or in _MEIPASS for PyInstaller
+    return os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), name)

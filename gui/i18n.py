@@ -1,6 +1,22 @@
 LANG = "ru"
 
-_UI = """Quick|Быстрое|Швидке
+_UI = """SMART not read|SMART не прочитан|SMART не прочитано
+Display|Отображение|Відображення
+General|Общее|Загальне
+Language|Язык|Мова
+Window Size|Размер окна|Розмір вікна
+Unknown file system|Неизвестная ФС|Невідома ФС
+Only the last partition can take the remainder|«Остаток» возможен только у последнего раздела|«Залишок» можливий лише в останнього розділу
+system disk or the safety check failed|системный диск или проверка не прошла|системний диск або перевірку не пройдено
+the drive changed, refresh the list|накопитель сменился, обновите список|накопичувач змінився, оновіть список
+started|старт|старт
+clean failed|clean не выполнен|clean не виконано
+overwrite did not finish|перезапись не завершена|перезапис не завершено
+the drive changed, partitioning cancelled|накопитель сменился, разметка отменена|накопичувач змінився, розмітку скасовано
+the drive changed|накопитель сменился|накопичувач змінився
+stopped by the user|остановлено пользователем|зупинено користувачем
+not enough free space|недостаточно свободного места|недостатньо вільного місця
+Quick|Быстрое|Швидке
 Zeros|Нули|Нулі
 Random|Случайные|Випадкові
 3 passes|3 прохода|3 проходи

@@ -49,12 +49,16 @@ def read_health_log(number, trace=None):
             k32.CloseHandle(handle)
     return None
 
+def to_attributes(rows):
+    return [{"ID": i, "Name": n, "Value": "-", "Worst": "-", "Raw": str(v), "Raw_Int": v}
+            for i, n, v in rows]
+
 def smart_attributes(number):
     log = read_health_log(number)
     if not log or not any(log):
         return []
     num = lambda off: int.from_bytes(log[off:off + 16], "little")
-    rows = [
+    return to_attributes([
         (9, "Power On Hours", num(128)),
         (12, "Power Cycle Count", num(112)),
         (194, "Temperature", max(0, int.from_bytes(log[1:3], "little") - 273)),
@@ -64,6 +68,4 @@ def smart_attributes(number):
         (187, "Media Errors", num(160)),
         (1001, "BytesWrittenTotal", num(48) * 512000),
         (1002, "BytesReadTotal", num(32) * 512000),
-    ]
-    return [{"ID": i, "Name": n, "Value": "-", "Worst": "-", "Raw": str(v), "Raw_Int": v}
-            for i, n, v in rows]
+    ])

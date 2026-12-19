@@ -16,8 +16,9 @@
 # DO NOT REMOVE THIS HEADER
 
 import ctypes
-from core import DiskCore
-from nvme import read_health_log
+from backend.disk_core import DiskCore
+from backend.nvme import read_health_log
+from backend import smartctl
 
 core = DiskCore()
 lines = [f"admin: {bool(ctypes.windll.shell32.IsUserAnAdmin())}"]
@@ -29,6 +30,7 @@ for d in core.get_disk_list(show_usb=True, show_disk0=True):
     lines += trace
     lines.append(f"nvme: {'OK' if log else 'нет'}")
     lines.append(f"wmi ata: {len(core._get_smart_legacy(n))} атрибутов")
+    lines.append(f"smartctl: {smartctl.find_smartctl()} -> {smartctl.read(n, d.get('BusType') == 'USB')}")
     lines.append(f"windows counters: {[(a['Name'], a['Raw']) for a in core._get_smart_fallback(n)]}")
 report = "\n".join(lines)
 print(report)

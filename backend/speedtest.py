@@ -17,6 +17,7 @@
 
 import ctypes, mmap, os, shutil, time
 from ctypes import wintypes as w
+from gui.i18n import t
 
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 k32.CreateFileW.restype = w.HANDLE
@@ -48,7 +49,7 @@ def _pass(path, write, blocks, buf):
 def speed_test(drive_letter, size_mb=1024):
     root = f"{drive_letter.rstrip(':')}:\\"
     if shutil.disk_usage(root).free < size_mb * 1024 * 1024 * 1.1:
-        raise OSError("Недостаточно свободного места")
+        raise OSError(t('not enough free space'))
     path = os.path.join(root, "diskwiper_speed.tmp")
     buf = mmap.mmap(-1, BLOCK)
     buf.write(os.urandom(BLOCK))
