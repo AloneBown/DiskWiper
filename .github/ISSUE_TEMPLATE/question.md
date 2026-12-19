@@ -1,15 +1,11 @@
 ---
 name: Question
-about: Ask a question about using DiskWiper
-title: "[QUESTION] "
+about: Ask how to use or build the program
+title: "[Question] "
 labels: question
-assignees: ''
-
 ---
-
-## Question
-Please describe your question as clearly and in as much detail as possible.
-
-## Environment (if relevant)
-- DiskWiper version:
-- Operating System:
+ 
+**Question**
+ 
+**What you already tried**
+<!-- Check the README first: usage, configuration and build instructions are there -->

@@ -122,6 +122,7 @@ class SettingsWindow(ctk.CTkToplevel):
     def __init__(self, parent):
         super().__init__(parent)
         self.parent = parent
+        self.transient(parent)  
         self.title(t("Settings")); self.resizable(False, False)
         # open centered over the main window
         x = parent.winfo_x() + (parent.winfo_width() - self.WIDTH) // 2
