@@ -15,10 +15,11 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 # DO NOT REMOVE THIS HEADER
 
+import config
 from concurrent.futures import ThreadPoolExecutor
 
 class DiskJobs:
-    def __init__(self, workers=4):
+    def __init__(self, workers=config.MAX_PARALLEL):
         self.pool = ThreadPoolExecutor(max_workers=workers)
         self.busy = set()
 
