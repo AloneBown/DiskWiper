@@ -46,7 +46,7 @@ def text_1c(disk, info):
     hours_unit = "Н" if i18n.LANG in ("ru", "uk") else "h"
     desc = f"{label} ({info['grade']}), {info['hours']}{hours_unit}"
     if info.get("is_ssd"):
-        desc += f", {info['health_pct']}%"
+        desc += f", {'?' if info['health_pct'] is None else info['health_pct']}%"
     why = reasons(info)
     return name, desc + (f" ({why})" if why else "")
 

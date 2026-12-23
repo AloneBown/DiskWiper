@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install nuitka zstandard ordered-set customtkinter pillow qrcode
+
+      - name: Build
+        shell: cmd
+        run: python -m nuitka --standalone --assume-yes-for-downloads --enable-plugin=tk-inter --include-package=customtkinter --include-package-data=customtkinter --windows-console-mode=disable --windows-uac-admin --windows-icon-from-ico=icon.ico --include-data-files=icon.ico=icon.ico --include-data-files=smart_db.json=smart_db.json --include-data-dir=smartctl=smartctl --output-filename=DiskWiper.exe --output-dir=build main.py
+
+      - name: Package
+        shell: pwsh
+        run: |
+          Compress-Archive -Path build\main.dist\* -DestinationPath DiskWiper.zip
+          $zip = (Get-FileHash DiskWiper.zip -Algorithm SHA256).Hash.ToLower()
+          $exe = (Get-FileHash build\main.dist\DiskWiper.exe -Algorithm SHA256).Hash.ToLower()
+          @"
+          ### Checksums (SHA256)
+          ``DiskWiper.zip``: ``$zip``
+          ``DiskWiper.exe``: ``$exe``
+
+          Built from this repository by GitHub Actions. The binaries are not code-signed, antivirus heuristics may flag them: check the hashes above and build from source if in doubt (see the wiki).
+          "@ | Set-Content notes.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DiskWiper
+          path: DiskWiper.zip
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: DiskWiper.zip
+          body_path: notes.md
