@@ -79,7 +79,7 @@ class SmartInfoWindow(ctk.CTkToplevel):
         
         if grade_info.get('is_ssd'):
             stats = [
-                ('health_pct', f"{t('Life')}: {grade_info['health_pct']}%"),
+                ('health_pct', f"{t('Life')}: {'?' if grade_info['health_pct'] is None else grade_info['health_pct']}%"),
                 ('writes_gb', f"{t('Written')}: {grade_info['writes_gb']}GB"),
                 ('reads_gb', f"{t('Read')}: {grade_info['reads_gb']}GB"),
                 ('hours', f"{t('Hours')}: {grade_info['hours']}h"),
@@ -93,6 +93,9 @@ class SmartInfoWindow(ctk.CTkToplevel):
                 ('realloc', f"{t('Realloc')}: {grade_info['realloc']}"),
                 ('pending', f"{t('Pending')}: {grade_info['pending']}")
             ]
+
+        if grade_info.get('life_source'):
+            ctk.CTkLabel(summary, text=f"{t('Life')}: {grade_info['life_source']}", text_color=config.COLOR_TEXT_DIM, font=("Roboto", 10)).pack(side="right", padx=10)
 
         for key, text in stats:
             color = g_color if key == trigger else "#aaaaaa"
@@ -122,7 +125,7 @@ class SettingsWindow(ctk.CTkToplevel):
     def __init__(self, parent):
         super().__init__(parent)
         self.parent = parent
-        self.transient(parent)  
+        self.transient(parent)  # stays above the main window but does not block it
         self.title(t("Settings")); self.resizable(False, False)
         # open centered over the main window
         x = parent.winfo_x() + (parent.winfo_width() - self.WIDTH) // 2

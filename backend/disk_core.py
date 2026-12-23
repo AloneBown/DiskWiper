@@ -17,7 +17,7 @@
 
 import subprocess, os, sys, json, re
 from backend.nvme import smart_attributes
-from backend import smartctl
+from backend import smartctl, ssd_life
 import config
 
 SMART_NAMES = {
@@ -262,23 +262,15 @@ class DiskCore:
                     val = (val >> 32) & 0xFFFF
                 metrics[d['ID']] = val
                 
-                if d.get('Is_Life_Attr') or any(k in str(d.get('Name', '')).lower() for k in ['wear leveling', 'life left', 'wearout', 'remain life', 'health status']):
-                    try: metrics['life_val'] = int(d['Value'])
-                    except: pass
-                    
             if d.get('Name') == 'BytesWrittenTotal':
                 try: metrics['bytes_w'] = int(float(str(d['Raw']).split('/')[0]))
                 except: pass
             elif d.get('Name') == 'BytesReadTotal':
                 try: metrics['bytes_r'] = int(float(str(d['Raw']).split('/')[0]))
                 except: pass
-            elif d.get('Name') in ('Wear', 'PercentageUsed'):
-                try: metrics['wear'] = int(float(str(d['Raw']).split('/')[0]))
-                except: pass
                 
         hours, realloc, pending, starts = metrics.get(9, 0), metrics.get(5, 0), metrics.get(197, 0), metrics.get(12, 0)
-        life = 100 - metrics['wear'] if 'wear' in metrics else metrics.get('life_val', 100)
-        life = max(0, life)
+        life, life_source = ssd_life.resolve(smart_data) if is_ssd else (None, "")
             
         sec_size = disk_details.get('LogicalSectorSize', 512) or 512
         gb_div = 1024**3
@@ -303,7 +295,7 @@ class DiskCore:
             m_grades['realloc'] = 'D' if realloc >= 10 else ('C' if realloc > 0 else 'A+')
             m_grades['hours'] = 'D' if hours >= 50000 else ('C' if hours >= 35000 else ('B' if hours >= 25000 else ('A' if hours >= 20000 else 'A+')))
             m_grades['starts'] = 'D' if starts >= 20000 else ('C' if starts >= 10000 else ('B' if starts >= 5000 else ('A' if starts >= 3000 else 'A+')))
-            m_grades['health_pct'] = 'D' if life < 10 else ('C' if life < 50 else ('B' if life < 75 else ('A' if life < 95 else 'A+')))
+            if life is not None: m_grades['health_pct'] = 'D' if life < 10 else ('C' if life < 50 else ('B' if life < 75 else ('A' if life < 95 else 'A+')))
             m_grades['writes_gb'] = 'D' if writes_gb >= 150000 else ('C' if writes_gb >= 100000 else ('B' if writes_gb >= 50000 else ('A' if writes_gb >= 20000 else 'A+')))
             m_grades['reads_gb'] = 'D' if reads_gb >= 200000 else ('C' if reads_gb >= 120000 else ('B' if reads_gb >= 70000 else ('A' if reads_gb >= 30000 else 'A+')))
         else:
@@ -316,6 +308,10 @@ class DiskCore:
             grade = m_grades[trigger]
         else:
             trigger, grade = None, 'N/A'
+
+        # unknown wear level: cannot be better than A
+        if is_ssd and life is None and grade == 'A+':
+            grade, trigger = 'A', None
 
         warnings = []
         if metrics.get(199, 0) > 0: warnings.append(f"CRC_Err:{metrics[199]}")
@@ -332,7 +328,7 @@ class DiskCore:
             
         return {
             "grade": grade, "trigger": trigger if grade != 'A+' else None,
-            "hours": hours, "health_pct": life if is_ssd else 100,
+            "hours": hours, "health_pct": life if is_ssd else 100, "life_source": life_source,
             "realloc": realloc, "pending": pending, "starts": starts,
             "writes_gb": writes_gb, "reads_gb": reads_gb, "warnings": warnings, "is_ssd": is_ssd, "vectors": m_grades
         }
