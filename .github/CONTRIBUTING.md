@@ -6,7 +6,7 @@ Thanks for helping. DiskWiper is small and works on real drives, so changes are 
 
 Use the issue templates. Include the DiskWiper version, Windows version, drive model and bus (SATA/NVMe/USB) and, for SMART problems, the output of `python -m tools.nvme_diag` (`nvme_diag.txt`) and a screenshot of the SMART window. Enable `debug` in settings to get a verbose log.
 
-Security problems: see [SECURITY.md](SECURITY.md), not a public issue.
+Security problems: see [SECURITY.md](https://github.com/AloneBown/DiskWiper/blob/main/.github/SECURITY.md), not a public issue.
 
 ## Development setup
 
