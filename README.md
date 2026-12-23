@@ -5,13 +5,17 @@ Windows GUI tool for preparing used drives in bulk: reads drive health, assigns 
 ## What it does
 
 - **Condition class** (`A+` … `D`, `N/A`) from SMART: the lowest per-metric grade wins and the limiting metric is reported (power-on hours, starts, SSD life, written/read volume, reallocated/pending sectors).
-- **1C line** in one click: `Model - Serial` and `Класс (X), YН, Z%` with reasons when below A. Always in Russian, regardless of UI language.
+- **1C line** in one click: `Model - Serial` and `Класс (X), YН, Z%` with reasons when below A. Follows the UI language; SMART attribute names in the downgrade reasons always stay in English.
 - **SMART where Windows gives none:** direct NVMe reading, plus bundled `smartctl` for USB enclosures and RAID (tries the common USB bridge modes automatically).
 - **Batch wiping:** up to 10 drives in parallel (`MAX_PARALLEL` in `config.py`) with per-drive and overall ETA; the window stays responsive. The OS drive is never offered.
 
 ## Install
 
-Download `DiskWiper.exe` from Releases and run it. It asks for administrator rights (required for SMART and raw disk access). Settings are stored in `%APPDATA%\DiskWiper\`.
+Download `DiskWiper.zip` from [Releases](https://github.com/AloneBown/DiskWiper/releases), unpack it and run `DiskWiper.exe`. It asks for administrator rights (required for SMART and raw disk access). Settings are stored in `%APPDATA%\DiskWiper\`. Releases are built by GitHub Actions and list the SHA256 checksum (`Get-FileHash DiskWiper.zip -Algorithm SHA256`).
+
+### Antivirus warnings
+
+Windows Defender and some other engines may flag the build as malware (`Trojan`, `Wacatac`, `Redcap` and similar generic ML names). This is a **false positive** caused by behaviour that any disk utility shares with malware: it runs as administrator, writes to raw disks (`\\.\PhysicalDriveN`), calls `diskpart`/PowerShell and is not code-signed. The binary is compiled from this repository by GitHub Actions, the code is open and the checksum is in the release notes. If in doubt, verify the hash, scan on VirusTotal or [build from source](https://github.com/AloneBown/DiskWiper/wiki/Build). Detections are reported to the vendors as false positives.
 
 From source (Python 3.10+, elevated terminal):
 ```bash
@@ -19,14 +23,14 @@ pip install customtkinter pillow qrcode
 python main.py
 ```
 
-Build (`build.bat` runs the same; `smartctl/` and `icon.ico` are bundled):
+Build (standalone folder, `smartctl/` and `icon.ico` are bundled; details in the [wiki](https://github.com/AloneBown/DiskWiper/wiki/Build)):
 ```bash
-pip install nuitka zstandard ordered-set
-python -m nuitka --onefile --assume-yes-for-downloads --enable-plugin=tk-inter ^
+pip install nuitka zstandard ordered-set customtkinter pillow qrcode
+python -m nuitka --standalone --assume-yes-for-downloads --enable-plugin=tk-inter ^
   --include-package=customtkinter --include-package-data=customtkinter ^
   --windows-console-mode=disable --windows-uac-admin --windows-icon-from-ico=icon.ico ^
   --include-data-files=icon.ico=icon.ico --include-data-files=smart_db.json=smart_db.json ^
-  --include-data-dir=smartctl=smartctl --output-filename=DiskWiper.exe main.py
+  --include-data-dir=smartctl=smartctl --output-filename=DiskWiper.exe --output-dir=build main.py
 ```
 
 ## Usage
@@ -48,6 +52,8 @@ Raw writes use 4 MiB unbuffered blocks and keep the PC awake. Random data comes 
 **Partitions:** up to 6, sized in percent (the last takes the remainder), NTFS / FAT32 / exFAT / RAW. More than one partition converts the disk to GPT; FAT32 over 32 GB is rejected. Without a custom label Windows keeps its default volume name.
 
 **SMART sources, in order:** NVMe health log (IOCTL), WMI ATA, `smartctl`, Windows storage counters. ATA names come from `smart_db.json`; at startup the program downloads the current copy from this repository and checks GitHub for a newer release.
+
+**SSD life:** taken from NVMe `PercentageUsed` (100 − used), else from the vendor attribute in `smart_db.json`, else by attribute name. "Used" attributes are inverted, values outside 0–100 and non-life attributes are ignored, the lowest candidate wins. If nothing is found the life is shown as `?` and the class cannot exceed `A`. The SMART window shows which attribute was used. Thresholds: [Grading](https://github.com/AloneBown/DiskWiper/wiki/Grading).
 
 ## Configuration
 
@@ -74,6 +80,14 @@ Diagnostics for SMART problems (elevated; writes `nvme_diag.txt`):
 ```bash
 python -m tools.nvme_diag
 ```
+
+## Documentation
+
+[Wiki](https://github.com/AloneBown/DiskWiper/wiki): grading, build, privacy, code signing. Vulnerabilities: see [SECURITY.md](https://github.com/AloneBown/DiskWiper/blob/main/.github/SECURITY.md).
+
+## Recent changes
+
+**1.4.1** - SSD life detection rewritten (priorities, inverted attributes, validation, unknown shown as `?` with the class capped at `A`); releases are built by GitHub Actions as a standalone folder with published checksums.
 
 ## Layout
 

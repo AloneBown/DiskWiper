@@ -50,3 +50,13 @@ jobs:
         with:
           files: DiskWiper.zip
           body_path: notes.md
+
+      - name: VirusTotal scan
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: crazy-max/ghaction-virustotal@v4
+        with:
+          vt_api_key: ${{ secrets.VT_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          update_release_body: true
+          files: |
+            \.zip$
