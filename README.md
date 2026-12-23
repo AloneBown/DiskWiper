@@ -83,7 +83,7 @@ python -m tools.nvme_diag
 
 ## Documentation
 
-[Wiki](https://github.com/AloneBown/DiskWiper/wiki): grading, build, privacy, code signing. Vulnerabilities: see [SECURITY.md](SECURITY.md).
+[Wiki](https://github.com/AloneBown/DiskWiper/wiki): grading, build, privacy, code signing. Vulnerabilities: see [SECURITY.md](https://github.com/AloneBown/DiskWiper/blob/main/.github/SECURITY.md).
 
 ## Recent changes
 
