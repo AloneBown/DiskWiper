@@ -87,7 +87,9 @@ python -m tools.nvme_diag
 
 ## Recent changes
 
-**1.4.2** - in-app update download with SHA256 verification (no automatic install), SMART database patterns fixed (most vendor entries were never applied), SSD life for drives with a shifted scale (Toshiba THNSNJ), certificate fallback for the database download, `smartctl.exe` now included in the package so SMART over USB works without smartmontools.
+**1.4.3** - in-app update download with SHA256 verification (no automatic install); the unused legacy updater is removed.
+
+**1.4.2** - SMART database patterns fixed (most vendor entries were never applied), SSD life for drives with a shifted scale (Toshiba THNSNJ), certificate fallback for the database download, `smartctl.exe` now included in the package so SMART over USB works without smartmontools.
 
 **1.4.1** - SSD life detection rewritten (priorities, inverted attributes, validation, unknown shown as `?` with the class capped at `A`); releases are built by GitHub Actions as a standalone folder with published checksums.
 
