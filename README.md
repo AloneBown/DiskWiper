@@ -51,7 +51,7 @@ Raw writes use 4 MiB unbuffered blocks and keep the PC awake. Random data comes 
 
 **Partitions:** up to 6, sized in percent (the last takes the remainder), NTFS / FAT32 / exFAT / RAW. More than one partition converts the disk to GPT; FAT32 over 32 GB is rejected. Without a custom label Windows keeps its default volume name.
 
-**SMART sources, in order:** NVMe health log (IOCTL), WMI ATA, `smartctl`, Windows storage counters. ATA names come from `smart_db.json`; at startup the program downloads the current copy from this repository and checks GitHub for a newer release.
+**SMART sources, in order:** NVMe health log (IOCTL), WMI ATA, `smartctl`, Windows storage counters. ATA names come from `smart_db.json`; at startup the program downloads the current copy from this repository and checks GitHub for a newer release. If one exists it offers to download the release zip into the Downloads folder and verifies its SHA256; nothing is installed or run automatically, unpack it over the program folder.
 
 **SSD life:** taken from NVMe `PercentageUsed` (100 − used), else from the vendor attribute in `smart_db.json`, else by attribute name. "Used" attributes are inverted, values outside 0–100 and non-life attributes are ignored, the lowest candidate wins. If nothing is found the life is shown as `?` and the class cannot exceed `A`. The SMART window shows which attribute was used. Thresholds: [Grading](https://github.com/AloneBown/DiskWiper/wiki/Grading).
 
@@ -83,9 +83,11 @@ python -m tools.nvme_diag
 
 ## Documentation
 
-[Wiki](https://github.com/AloneBown/DiskWiper/wiki): grading, build, privacy, code signing. Vulnerabilities: see [SECURITY.md](https://github.com/AloneBown/DiskWiper/blob/main/.github/SECURITY.md).
+[Wiki](https://github.com/AloneBown/DiskWiper/wiki): grading, build, privacy, code signing. Vulnerabilities: see [SECURITY.md](SECURITY.md).
 
 ## Recent changes
+
+**1.4.3** - in-app update download with SHA256 verification (no automatic install); the unused legacy updater is removed.
 
 **1.4.2** - SMART database patterns fixed (most vendor entries were never applied), SSD life for drives with a shifted scale (Toshiba THNSNJ), certificate fallback for the database download, `smartctl.exe` now included in the package so SMART over USB works without smartmontools.
 
@@ -97,7 +99,7 @@ python -m tools.nvme_diag
 main.py     window, entry point        config.py   constants, palette
 backend/    SMART + grading, safety, partition, erase, nvme, smartctl, speedtest, report, jobs
 gui/        SMART window, settings, layout editor, theme, i18n
-tools/      nvme_diag, updater         smartctl/   bundled smartmontools (GPL, with COPYING)
+tools/      nvme_diag                  smartctl/   bundled smartmontools (GPL, with COPYING)
 ```
 
 ## License

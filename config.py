@@ -16,7 +16,7 @@
 # DO NOT REMOVE THIS HEADER
 
 MAX_PARALLEL = 10  # drives processed at the same time
-VERSION = "1.4.1"
+VERSION = "1.4.3"
 APP_NAME = "DiskWiper"
 CONFIG_NAME = "config.json"
 GITHUB_REPO = "AloneBown/DiskWiper"

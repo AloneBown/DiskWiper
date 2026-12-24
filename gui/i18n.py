@@ -1,6 +1,14 @@
 LANG = "ru"
 
 _UI = """SMART not read|SMART не прочитан|SMART не прочитано
+Update|Обновление|Оновлення
+New version v{v} is available. Download it now? The file is checked against its SHA256 checksum.|Доступна новая версия v{v}. Скачать сейчас? Файл проверяется по контрольной сумме SHA256.|Доступна нова версія v{v}. Завантажити зараз? Файл перевіряється за контрольною сумою SHA256.
+New version v{v} is available. Open the download page?|Доступна новая версия v{v}. Открыть страницу загрузки?|Доступна нова версія v{v}. Відкрити сторінку завантаження?
+Downloading update...|Загрузка обновления...|Завантаження оновлення...
+Update download failed|Не удалось скачать обновление|Не вдалося завантажити оновлення
+Update downloaded and verified|Обновление скачано и проверено|Оновлення завантажено й перевірено
+Saved and verified|Сохранено и проверено|Збережено й перевірено
+Unpack it and replace the program folder. Open the folder?|Распакуйте его поверх папки программы. Открыть папку?|Розпакуйте його поверх теки програми. Відкрити теку?
 Display|Отображение|Відображення
 General|Общее|Загальне
 Language|Язык|Мова

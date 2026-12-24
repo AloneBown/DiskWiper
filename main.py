@@ -15,7 +15,7 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 # DO NOT REMOVE THIS HEADER
 
-import os, json, time, threading, queue, webbrowser
+import os, json, time, threading, queue, subprocess, webbrowser
 import tkinter as tk
 from tkinter import messagebox
 import customtkinter as ctk
@@ -23,7 +23,7 @@ import customtkinter as ctk
 import config
 from gui import theme
 from backend.disk_core import DiskCore
-from backend import net
+from backend import net, update
 from gui.ui import SmartInfoWindow, SettingsWindow
 from backend.disk_safety import system_disk_numbers, disk_key, Selection
 from backend.partition import wipe_disk, build_script, fmt_time
@@ -103,13 +103,33 @@ class DiskWiperGUI(ctk.CTk):
 
     def _check_for_updates(self):
         def fetch():
-            try:
-                data = json.loads(net.get(f"https://api.github.com/repos/{config.GITHUB_REPO}/releases/latest").decode())
-                v = data.get("tag_name", "").lstrip("v")
-                if v and v != config.VERSION and [int(x) for x in v.split(".")] > [int(x) for x in config.VERSION.split(".")]:
-                    self.ui(lambda: messagebox.askyesno("Update", f"New version (v{v}) available!\nOpen download page?") and webbrowser.open(data.get("html_url", "")))
-            except Exception: pass
+            try: info = update.latest()
+            except Exception: return
+            if info: self.ui(self._offer_update, info)
         threading.Thread(target=fetch, daemon=True).start()
+
+    def _offer_update(self, info):
+        if info["url"] and info["sha256"]:
+            if messagebox.askyesno(t("Update"), t("New version v{v} is available. Download it now? The file is checked against its SHA256 checksum.", v=info["version"])):
+                self._download_update(info)
+        elif messagebox.askyesno(t("Update"), t("New version v{v} is available. Open the download page?", v=info["version"])):
+            webbrowser.open(info["page"])
+
+    def _download_update(self, info):
+        self.log(f"[*] {t('Downloading update...')}", "info")
+        def work():
+            try: path = update.download(info)
+            except Exception as e:
+                self.log(f"[ERR] {t('Update download failed')}: {e}", "error")
+                return
+            self.log(f"[OK] {t('Update downloaded and verified')}: {path}", "success")
+            self.ui(self._update_ready, path)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _update_ready(self, path):
+        msg = f"{t('Saved and verified')}:\n{path}\n\n{t('Unpack it and replace the program folder. Open the folder?')}"
+        if messagebox.askyesno(t("Update"), msg):
+            subprocess.Popen(["explorer", "/select,", path])
 
     def _update_smart_db(self):
         def fetch():
