@@ -19,18 +19,18 @@ Windows Defender and some other engines may flag the build as malware (`Trojan`,
 
 From source (Python 3.10+, elevated terminal):
 ```bash
-pip install customtkinter pillow qrcode
+pip install customtkinter pillow qrcode certifi
 python main.py
 ```
 
 Build (standalone folder, `smartctl/` and `icon.ico` are bundled; details in the [wiki](https://github.com/AloneBown/DiskWiper/wiki/Build)):
 ```bash
-pip install nuitka zstandard ordered-set customtkinter pillow qrcode
+pip install nuitka zstandard ordered-set customtkinter pillow qrcode certifi
 python -m nuitka --standalone --assume-yes-for-downloads --enable-plugin=tk-inter ^
-  --include-package=customtkinter --include-package-data=customtkinter ^
+  --include-package=customtkinter --include-package-data=customtkinter --include-package-data=certifi ^
   --windows-console-mode=disable --windows-uac-admin --windows-icon-from-ico=icon.ico ^
   --include-data-files=icon.ico=icon.ico --include-data-files=smart_db.json=smart_db.json ^
-  --include-data-dir=smartctl=smartctl --output-filename=DiskWiper.exe --output-dir=build main.py
+  --include-data-dir=smartctl=smartctl --include-data-files=smartctl/smartctl.exe=smartctl/smartctl.exe --output-filename=DiskWiper.exe --output-dir=build main.py
 ```
 
 ## Usage
@@ -86,6 +86,8 @@ python -m tools.nvme_diag
 [Wiki](https://github.com/AloneBown/DiskWiper/wiki): grading, build, privacy, code signing. Vulnerabilities: see [SECURITY.md](https://github.com/AloneBown/DiskWiper/blob/main/.github/SECURITY.md).
 
 ## Recent changes
+
+**1.4.2** - SMART database patterns fixed (most vendor entries were never applied), SSD life for drives with a shifted scale (Toshiba THNSNJ), certificate fallback for the database download, `smartctl.exe` now included in the package so SMART over USB works without smartmontools.
 
 **1.4.1** - SSD life detection rewritten (priorities, inverted attributes, validation, unknown shown as `?` with the class capped at `A`); releases are built by GitHub Actions as a standalone folder with published checksums.
 
