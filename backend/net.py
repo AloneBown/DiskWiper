@@ -16,6 +16,7 @@
 # DO NOT REMOVE THIS HEADER
 
 
+import os
 import ssl
 import urllib.request
 import config
@@ -29,16 +30,39 @@ def _context():
         return None
 
 
-def get(url, timeout=5):
-    """Download url as bytes. Retries with the bundled certifi CA set when the system store lacks the root."""
+def _open(url, timeout):
+    """Open url; retry with the bundled certifi CA set when the system store lacks the root certificate."""
     req = urllib.request.Request(url, headers={"User-Agent": config.APP_NAME})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.read()
+        return urllib.request.urlopen(req, timeout=timeout)
     except Exception as e:
         reason = getattr(e, "reason", e)
         ctx = _context() if isinstance(reason, ssl.SSLError) else None
         if ctx is None:
             raise
-        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
-            return r.read()
+        return urllib.request.urlopen(req, timeout=timeout, context=ctx)
+
+
+def get(url, timeout=5):
+    with _open(url, timeout) as r:
+        return r.read()
+
+
+def download(url, path, timeout=30, progress=None):
+    tmp = path + ".part"
+    try:
+        with _open(url, timeout) as r, open(tmp, "wb") as f:
+            total = int(r.headers.get("Content-Length") or 0)
+            done = 0
+            while True:
+                chunk = r.read(262144)
+                if not chunk:
+                    break
+                f.write(chunk)
+                done += len(chunk)
+                if progress:
+                    progress(done, total)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
