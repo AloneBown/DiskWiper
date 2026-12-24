@@ -1,1 +1,2 @@
-smartctl/* linguist-vendored
+smartctl/drivedb.h linguist-vendored
+smartctl/** linguist-vendored
