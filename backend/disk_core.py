@@ -207,11 +207,11 @@ class DiskCore:
             fname_lower = friendly_name.lower()
             is_ssd = disk_info and ((str(disk_info.get("MediaType", "")).upper() == "SSD") or ("ssd" in fname_lower) or (str(disk_info.get("BusType", "")).upper() == "NVME") or (str(disk_info.get("SpindleSpeed", "")) == "0"))
             
-            vendor_attrs, vendor_life_id = {}, None
+            vendor_attrs, vendor_life_id, life_offset = {}, None, None
             for model in self.smart_models:
                 try:
                     if re.match(model.get('regex', ''), friendly_name, re.IGNORECASE):
-                        vendor_attrs, vendor_life_id = model.get('attributes', {}), model.get('life_id')
+                        vendor_attrs, vendor_life_id, life_offset = model.get('attributes', {}), model.get('life_id'), model.get('life_offset')
                         break
                 except Exception: pass
 
@@ -226,7 +226,9 @@ class DiskCore:
                 if not is_ssd and d['ID'] in (231, 233): continue
                 
                 d['Name'] = vendor_attrs.get(str_id, self.smart_names.get(d['ID'], f"Vendor Specific ({d['ID']})"))
-                if vendor_life_id and str_id == vendor_life_id: d['Is_Life_Attr'] = True
+                if vendor_life_id and str_id == vendor_life_id:
+                    d['Is_Life_Attr'] = True
+                    if life_offset is not None: d['Life_Offset'] = life_offset
                     
                 raw_val = d['Raw_Int'] = int(d['Raw'])
                 

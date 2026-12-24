@@ -325,7 +325,7 @@
             "life_id": "231"
         },
         {
-            "regex": "([1248]|1[056]|20|3[02]|40|60|64|80|12[08]|160|240|256|320|480|512|640|960|1024|1280|1920|2048|3840|4096)(GB|TB) SATA Flash Drive|",
+            "regex": "([1248]|1[056]|20|3[02]|40|60|64|80|12[08]|160|240|256|320|480|512|640|960|1024|1280|1920|2048|3840|4096)(GB|TB) SATA Flash Drive",
             "attributes": {
                 "163": "Maximum Erase Count",
                 "164": "Average Erase Count",
@@ -434,7 +434,7 @@
             "life_id": "202"
         },
         {
-            "regex": "C300-CTFDDA[AC](064|128|256)MAG|",
+            "regex": "C300-CTFDDA[AC](064|128|256)MAG",
             "attributes": {
                 "170": "Grown Failing Block Ct",
                 "171": "Program Fail Count",
@@ -450,7 +450,7 @@
             "life_id": "173"
         },
         {
-            "regex": "C400-MTFDDA[ACK](064|128|256|512)MAM|",
+            "regex": "C400-MTFDDA[ACK](064|128|256|512)MAM",
             "attributes": {
                 "170": "Grown Failing Block Ct",
                 "171": "Program Fail Count",
@@ -467,7 +467,7 @@
             "life_id": "173"
         },
         {
-            "regex": "C400-MTFDDA[ACK](064|128|256|512)MAM|",
+            "regex": "C400-MTFDDA[ACK](064|128|256|512)MAM",
             "attributes": {
                 "170": "Grown Failing Block Ct",
                 "171": "Program Fail Count",
@@ -483,7 +483,7 @@
             "life_id": "173"
         },
         {
-            "regex": "Crucial_CT(128|256|512)MX100SSD1|",
+            "regex": "Crucial_CT(128|256|512)MX100SSD1",
             "attributes": {
                 "5": "Reallocate NAND Blk Cnt",
                 "170": "Reserved Block Count",
@@ -536,7 +536,7 @@
             "life_id": "231"
         },
         {
-            "regex": "(Micron_5100_)?(EE|MT)FDDA[KV](240|480|960|1T9|3T8|7T6)T(BY|CB|CC)|",
+            "regex": "(Micron_5100_)?(EE|MT)FDDA[KV](240|480|960|1T9|3T8|7T6)T(BY|CB|CC)",
             "attributes": {
                 "170": "Reserved Block Pct",
                 "171": "Program Fail Count",
@@ -557,7 +557,7 @@
             "life_id": "202"
         },
         {
-            "regex": "Micron_M500DC_(EE|MT)FDDA[AK](120|240|480|800)MBB|",
+            "regex": "Micron_M500DC_(EE|MT)FDDA[AK](120|240|480|800)MBB",
             "attributes": {
                 "5": "Reallocated Block Count",
                 "170": "Reserved Block Count",
@@ -591,7 +591,7 @@
             "life_id": "231"
         },
         {
-            "regex": "SanDisk SDSSDA(120|240|480)G|",
+            "regex": "SanDisk SDSSDA(120|240|480)G",
             "attributes": {
                 "5": "Retired Block Count",
                 "166": "Min PE Cycles",
@@ -611,7 +611,7 @@
             "life_id": "230"
         },
         {
-            "regex": "SandForce 1st Ed\\\\.|",
+            "regex": "SandForce 1st Ed\\\\.",
             "attributes": {
                 "5": "Retired Block Count",
                 "9": "Power On Hours and Msec",
@@ -651,7 +651,7 @@
             "life_id": "169"
         },
         {
-            "regex": "BP4 mSATA SSD|",
+            "regex": "BP4 mSATA SSD",
             "attributes": {
                 "2": "Not In Use",
                 "3": "Not In Use",
@@ -686,7 +686,7 @@
             "life_id": "231"
         },
         {
-            "regex": "Gigastone SSD|",
+            "regex": "Gigastone SSD",
             "attributes": {
                 "2": "Not In Use",
                 "3": "Not In Use",
@@ -713,7 +713,7 @@
             "life_id": "231"
         },
         {
-            "regex": "Corsair CSSD-V(32|60|64|128|256)GB2|",
+            "regex": "Corsair CSSD-V(32|60|64|128|256)GB2",
             "attributes": {
                 "184": "Initial Bad Block Count",
                 "195": "Program Failure Blk Ct",
@@ -739,14 +739,14 @@
             "life_id": "209"
         },
         {
-            "regex": "OCZ VERTEX[ -]PLUS|",
+            "regex": "OCZ VERTEX[ -]PLUS",
             "attributes": {
                 "232": "Lifetime Writes"
             },
             "life_id": "232"
         },
         {
-            "regex": "OCZ-VECTOR(1[58]0)?|",
+            "regex": "OCZ-VECTOR(1[58]0)?",
             "attributes": {
                 "5": "Runtime Bad Block",
                 "171": "Avail OP Block Count",
@@ -813,7 +813,7 @@
             "life_id": "233"
         },
         {
-            "regex": "OCZ-TRION1[05]0|",
+            "regex": "OCZ-TRION1[05]0",
             "attributes": {
                 "167": "SSD Protect Mode",
                 "168": "SATA PHY Error Count",
@@ -884,7 +884,7 @@
             "life_id": "169"
         },
         {
-            "regex": "(2.5\\\" SATA SSD|CFast|Mini PCIeDOM|(InnoDisk Corp\\\\. - )?mSATA( mini)?) (1IE3|3[IM]E[34])( V2)?|",
+            "regex": "(2.5\\\" SATA SSD|CFast|Mini PCIeDOM|(InnoDisk Corp\\\\. - )?mSATA( mini)?) (1IE3|3[IM]E[34])( V2)?",
             "attributes": {
                 "5": "Later Bad Block",
                 "7": "Seek Error Rate",
@@ -1115,7 +1115,7 @@
             }
         },
         {
-            "regex": "INTEL SSDSC(1N|2B)[ABPX]((080|100|120|150|160|200|240|300|400|480|600|800)[GH][3467][CERT]?|(012|016)T[46])|",
+            "regex": "INTEL SSDSC(1N|2B)[ABPX]((080|100|120|150|160|200|240|300|400|480|600|800)[GH][3467][CERT]?|(012|016)T[46])",
             "attributes": {
                 "170": "Available Reservd Space",
                 "171": "Program Fail Count",
@@ -1286,7 +1286,7 @@
             }
         },
         {
-            "regex": "KINGSTON SUV400S37A?(120|240|480|960)G|",
+            "regex": "KINGSTON SUV400S37A?(120|240|480|960)G",
             "attributes": {
                 "170": "Reserved Block Count",
                 "171": "Program Fail Count",
@@ -1301,7 +1301,7 @@
             "life_id": "231"
         },
         {
-            "regex": "ADATA S596 Turbo|",
+            "regex": "ADATA S596 Turbo",
             "attributes": {
                 "168": "SATA Phy Error Count",
                 "170": "Bad Block Count",
@@ -1318,7 +1318,7 @@
             }
         },
         {
-            "regex": "SAMSUNG SSD PM800 .*GB|",
+            "regex": "SAMSUNG SSD PM800 .*GB",
             "attributes": {
                 "170": "Unused Rsvd Blk Ct Chip",
                 "171": "Program Fail Count Chip",
@@ -1344,7 +1344,7 @@
             "life_id": "173"
         },
         {
-            "regex": "SanDisk SD5SG2[0-9]*G1052E|",
+            "regex": "SanDisk SD5SG2[0-9]*G1052E",
             "attributes": {
                 "165": "Total Write",
                 "166": "Min W",
@@ -1370,7 +1370,7 @@
             "life_id": "201"
         },
         {
-            "regex": "SanDisk iSSD P4 [0-9]*GB|",
+            "regex": "SanDisk iSSD P4 [0-9]*GB",
             "attributes": {
                 "165": "Total Write",
                 "171": "Program Fail Count",
@@ -1440,7 +1440,7 @@
             "life_id": "178"
         },
         {
-            "regex": "ADATA_IMSS332-((008|016|032|064|128|256|512)G|001T)[AEMT]P?|",
+            "regex": "ADATA_IMSS332-((008|016|032|064|128|256|512)G|001T)[AEMT]P?",
             "attributes": {
                 "148": "Total SLC Erase Ct",
                 "149": "Max SLC Erase Ct",
@@ -1492,7 +1492,7 @@
             "life_id": "231"
         },
         {
-            "regex": "240GB|",
+            "regex": "240GB",
             "attributes": {
                 "148": "Total SLC Erase Ct",
                 "149": "Max SLC Erase Ct",
@@ -1597,7 +1597,7 @@
             }
         },
         {
-            "regex": "(SSSTC|SATA) ER[2-9]-[CG]D(240|480|960|1920|3840|7680|15360)A?|",
+            "regex": "(SSSTC|SATA) ER[2-9]-[CG]D(240|480|960|1920|3840|7680|15360)A?",
             "attributes": {
                 "100": "Max Min EC Count",
                 "170": "Available Reservd Space",
@@ -1660,7 +1660,7 @@
             }
         },
         {
-            "regex": "SK ?hynix (SC(210|300|308|311|313|401)|SH920) .*|",
+            "regex": "SK ?hynix (SC(210|300|308|311|313|401)|SH920) .*",
             "attributes": {
                 "5": "Retired Block Count",
                 "100": "Total Erase Count",
@@ -1686,7 +1686,7 @@
             "life_id": "173"
         },
         {
-            "regex": "HFS(480|960|1T9|3T8)G3[2E]FEH-[7B][4A]10A|",
+            "regex": "HFS(480|960|1T9|3T8)G3[2E]FEH-[7B][4A]10A",
             "attributes": {
                 "5": "Retired Block Count",
                 "171": "Program Fail Count",
@@ -1776,7 +1776,7 @@
             }
         },
         {
-            "regex": "TOSHIBA HDW([GNQ]1[468]0|G(440|480|11A|21[CE]|31[EG]|51[EJ]))|",
+            "regex": "TOSHIBA HDW([GNQ]1[468]0|G(440|480|11A|21[CE]|31[EG]|51[EJ]))",
             "attributes": {
                 "27": "MAMR Health Monitor"
             }
@@ -1797,7 +1797,9 @@
                 "168": "SATA PHY Error Count",
                 "169": "Bad Block Count",
                 "173": "Erase Count"
-            }
+            },
+            "life_id": "173",
+            "life_offset": -100
         },
         {
             "regex": "ST(500DM009|1000DM010|2000DM00[67]|3000DM00[89]|4000DM006|6000DM004|8000DM005|10000DM0004|12000DM0007)-.*",
@@ -1824,7 +1826,7 @@
             }
         },
         {
-            "regex": "ST[123468]000NM0(0[01234689]|1[0236]|2[1256])A-.*|",
+            "regex": "ST[123468]000NM0(0[01234689]|1[0236]|2[1256])A-.*",
             "attributes": {
                 "18": "Head Health"
             }
@@ -1857,7 +1859,7 @@
             }
         },
         {
-            "regex": "ST(18|20)000NM00[0347]D-.*|",
+            "regex": "ST(18|20)000NM00[0347]D-.*",
             "attributes": {
                 "18": "Head Health",
                 "200": "Pressure Limit"
@@ -1926,7 +1928,7 @@
             "life_id": "102"
         },
         {
-            "regex": "Seagate IronWolf ZA(250|500|1000|2000|4000)NM10002-.*|",
+            "regex": "Seagate IronWolf ZA(250|500|1000|2000|4000)NM10002-.*",
             "attributes": {
                 "16": "Spare Blocks Available",
                 "17": "Spare Blocks Remaining",
@@ -1973,7 +1975,7 @@
             "life_id": "102"
         },
         {
-            "regex": "WDC WDBNCE(250|500|00[124])0PNC(-.*)?|",
+            "regex": "WDC WDBNCE(250|500|00[124])0PNC(-.*)?",
             "attributes": {
                 "165": "Block Erase Count",
                 "166": "Minimum PE Cycles TLC",

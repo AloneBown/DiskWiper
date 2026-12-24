@@ -42,6 +42,11 @@ def _pct(v):
 
 def _from_attr(a):
     """Return remaining % for one attribute, or None if it is not a usable life attribute."""
+    offset = a.get("Life_Offset")
+    if offset is not None:
+        # vendor scale where the normalized value is life + offset (checked per model in smart_db.json)
+        v = _num(a.get("Value"))
+        return _pct(v + offset) if v is not None else None
     name = str(a.get("Name", ""))
     if _NOT_LIFE.search(name) and not re.search("wear.?leveling", name, re.I):
         return None

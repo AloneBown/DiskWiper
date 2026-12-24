@@ -15,7 +15,7 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 # DO NOT REMOVE THIS HEADER
 
-import os, json, time, threading, queue, urllib.request, webbrowser
+import os, json, time, threading, queue, webbrowser
 import tkinter as tk
 from tkinter import messagebox
 import customtkinter as ctk
@@ -23,6 +23,7 @@ import customtkinter as ctk
 import config
 from gui import theme
 from backend.disk_core import DiskCore
+from backend import net
 from gui.ui import SmartInfoWindow, SettingsWindow
 from backend.disk_safety import system_disk_numbers, disk_key, Selection
 from backend.partition import wipe_disk, build_script, fmt_time
@@ -103,21 +104,21 @@ class DiskWiperGUI(ctk.CTk):
     def _check_for_updates(self):
         def fetch():
             try:
-                with urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{config.GITHUB_REPO}/releases/latest", headers={'User-Agent': config.APP_NAME}), timeout=5) as r:
-                    data = json.loads(r.read().decode())
-                    v = data.get("tag_name", "").lstrip("v")
-                    if v and v != config.VERSION and [int(x) for x in v.split(".")] > [int(x) for x in config.VERSION.split(".")]:
-                        self.ui(lambda: messagebox.askyesno("Update", f"New version (v{v}) available!\nOpen download page?") and webbrowser.open(data.get("html_url", "")))
+                data = json.loads(net.get(f"https://api.github.com/repos/{config.GITHUB_REPO}/releases/latest").decode())
+                v = data.get("tag_name", "").lstrip("v")
+                if v and v != config.VERSION and [int(x) for x in v.split(".")] > [int(x) for x in config.VERSION.split(".")]:
+                    self.ui(lambda: messagebox.askyesno("Update", f"New version (v{v}) available!\nOpen download page?") and webbrowser.open(data.get("html_url", "")))
             except Exception: pass
         threading.Thread(target=fetch, daemon=True).start()
 
     def _update_smart_db(self):
         def fetch():
             try:
-                with urllib.request.urlopen(urllib.request.Request(f"https://raw.githubusercontent.com/{config.GITHUB_REPO}/main/smart_db.json", headers={'User-Agent': config.APP_NAME}), timeout=5) as r:
-                    db_path = os.path.join(self.app_dir, "smart_db.json")
-                    with open(db_path, "w", encoding="utf-8") as f: f.write(r.read().decode('utf-8'))
-                    if self.core.load_smart_db(db_path) and self.settings.get('debug'): self.log("[DEBUG] SMART DB updated from GitHub.", "debug")
+                raw = net.get(f"https://raw.githubusercontent.com/{config.GITHUB_REPO}/main/smart_db.json")
+                json.loads(raw.decode("utf-8"))
+                db_path = os.path.join(self.app_dir, "smart_db.json")
+                with open(db_path, "wb") as f: f.write(raw)
+                if self.core.load_smart_db(db_path) and self.settings.get('debug'): self.log("[DEBUG] SMART DB updated from GitHub.", "debug")
             except Exception as e:
                 if self.settings.get('debug'): self.log(f"[DEBUG] SMART DB fetch failed: {e}", "debug")
         threading.Thread(target=fetch, daemon=True).start()

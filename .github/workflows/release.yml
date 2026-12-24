@@ -19,11 +19,11 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install nuitka zstandard ordered-set customtkinter pillow qrcode
+        run: pip install nuitka zstandard ordered-set customtkinter pillow qrcode certifi
 
       - name: Build
         shell: cmd
-        run: python -m nuitka --standalone --assume-yes-for-downloads --enable-plugin=tk-inter --include-package=customtkinter --include-package-data=customtkinter --windows-console-mode=disable --windows-uac-admin --windows-icon-from-ico=icon.ico --include-data-files=icon.ico=icon.ico --include-data-files=smart_db.json=smart_db.json --include-data-dir=smartctl=smartctl --output-filename=DiskWiper.exe --output-dir=build main.py
+        run: python -m nuitka --standalone --assume-yes-for-downloads --enable-plugin=tk-inter --include-package=customtkinter --include-package-data=customtkinter --include-package-data=certifi --windows-console-mode=disable --windows-uac-admin --windows-icon-from-ico=icon.ico --include-data-files=icon.ico=icon.ico --include-data-files=smart_db.json=smart_db.json --include-data-dir=smartctl=smartctl --include-data-files=smartctl/smartctl.exe=smartctl/smartctl.exe --output-filename=DiskWiper.exe --output-dir=build main.py
 
       - name: Package
         shell: pwsh
