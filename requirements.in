@@ -3,7 +3,7 @@
 nuitka==2.8.9
 zstandard==0.25.0
 ordered-set==4.1.0
-customtkinter==5.2.2
+customtkinter==6.0.0
 pillow==12.1.1
 qrcode==8.2
 certifi==2025.10.5
