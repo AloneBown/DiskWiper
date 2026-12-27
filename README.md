@@ -25,7 +25,7 @@ python main.py
 
 Build (standalone folder, `smartctl/` and `icon.ico` are bundled; details in the [wiki](https://github.com/AloneBown/DiskWiper/wiki/Build)):
 ```bash
-pip install nuitka zstandard ordered-set customtkinter pillow qrcode certifi
+pip install --require-hashes -r requirements.txt
 python -m nuitka --standalone --assume-yes-for-downloads --enable-plugin=tk-inter ^
   --include-package=customtkinter --include-package-data=customtkinter --include-package-data=certifi ^
   --windows-console-mode=disable --windows-uac-admin --windows-icon-from-ico=icon.ico ^
@@ -86,6 +86,8 @@ python -m tools.nvme_diag
 [Wiki](https://github.com/AloneBown/DiskWiper/wiki): grading, build, privacy, code signing. Vulnerabilities: see [SECURITY.md](SECURITY.md).
 
 ## Recent changes
+
+**1.4.4** - drives behind USB enclosures are shown correctly (model name without the extra space, SSD life and written volume of Goodram SSDPR-CX300); values the drive does not report are shown as `—` instead of zeros, and the class cannot exceed `A` when neither defect counter (5, 197) is reported; system programs are started by full path, the speed test file gets a random name, dependency and GitHub Actions versions are pinned.
 
 **1.4.3** - in-app update download with SHA256 verification (no automatic install); the unused legacy updater is removed.
 

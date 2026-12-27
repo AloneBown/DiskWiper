@@ -22,6 +22,10 @@ import qrcode
 import config
 from gui.i18n import t, attr as tr_attr
 from gui import i18n
+
+def unknown(value, unit=""):
+    return "—" if value is None else f"{value}{unit}"
+
 class SmartInfoWindow(ctk.CTkToplevel):
     def __init__(self, parent, disk_id, disk_name):
         super().__init__(parent)
@@ -80,18 +84,18 @@ class SmartInfoWindow(ctk.CTkToplevel):
         if grade_info.get('is_ssd'):
             stats = [
                 ('health_pct', f"{t('Life')}: {'?' if grade_info['health_pct'] is None else grade_info['health_pct']}%"),
-                ('writes_gb', f"{t('Written')}: {grade_info['writes_gb']}GB"),
-                ('reads_gb', f"{t('Read')}: {grade_info['reads_gb']}GB"),
+                ('writes_gb', f"{t('Written')}: {unknown(grade_info['writes_gb'], 'GB')}"),
+                ('reads_gb', f"{t('Read')}: {unknown(grade_info['reads_gb'], 'GB')}"),
                 ('hours', f"{t('Hours')}: {grade_info['hours']}h"),
                 ('starts', f"{t('Starts')}: {grade_info['starts']}"),
-                ('realloc', f"{t('Realloc')}: {grade_info['realloc']}"),
-                ('pending', f"{t('Pending')}: {grade_info['pending']}")
+                ('realloc', f"{t('Realloc')}: {unknown(grade_info['realloc'])}"),
+                ('pending', f"{t('Pending')}: {unknown(grade_info['pending'])}")
             ]
         else:
             stats = [
                 ('hours', f"{t('Hours')}: {grade_info['hours']}h"),
-                ('realloc', f"{t('Realloc')}: {grade_info['realloc']}"),
-                ('pending', f"{t('Pending')}: {grade_info['pending']}")
+                ('realloc', f"{t('Realloc')}: {unknown(grade_info['realloc'])}"),
+                ('pending', f"{t('Pending')}: {unknown(grade_info['pending'])}")
             ]
 
         if grade_info.get('life_source'):

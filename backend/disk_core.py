@@ -17,7 +17,7 @@
 
 import subprocess, os, sys, json, re
 from backend.nvme import smart_attributes
-from backend import smartctl, ssd_life
+from backend import smartctl, ssd_life, winpaths
 import config
 
 SMART_NAMES = {
@@ -64,6 +64,7 @@ class DiskCore:
         self.disks = []
         self.smart_names = SMART_NAMES.copy()
         self.smart_models = []
+        self._model_fix = {}
         
         app_dir = os.path.join(os.environ.get('APPDATA', ''), "DiskWiper")
         downloaded_db = os.path.join(app_dir, "smart_db.json")
@@ -94,7 +95,7 @@ class DiskCore:
     def _run_ps(self, cmd):
         try:
             return subprocess.check_output(
-                ["powershell", "-NoProfile", "-Command", cmd],
+                [winpaths.powershell(), "-NoProfile", "-Command", cmd],
                 text=True, encoding='cp866', creationflags=self.CREATE_NO_WINDOW
             ).strip()
         except Exception:
@@ -118,9 +119,22 @@ class DiskCore:
             raw_list = data if isinstance(data, list) else [data]
             self.disks = [d for d in raw_list if (str(d['Number']) != '0' or show_disk0) and (show_usb or d['BusType'] != 'USB')]
             self.disks.sort(key=lambda x: int(x['Number']))
+            for d in self.disks:
+                self._apply_model(d, self._model_fix.get(self._disk_key(d)))
             return self.disks
         except Exception: 
             return []
+
+    @staticmethod
+    def _disk_key(disk):
+        return str(disk.get('Number')), str(disk.get('SerialNumber') or '').strip()
+
+    @staticmethod
+    def _apply_model(disk, model):
+        # USB bridges split the model at 8 characters ("SSDPR-CX 300-240"); the drive reports it whole
+        squash = lambda s: re.sub(r"\s+", "", s).lower()
+        if model and squash(model) == squash(str(disk.get('FriendlyName', ''))):
+            disk['FriendlyName'] = model
 
     def get_detailed_smart(self, disk_number):
         disk = next((d for d in self.disks if str(d['Number']) == str(disk_number)), {})
@@ -130,12 +144,6 @@ class DiskCore:
         # smartmontools covers USB bridges and RAID controllers that the direct methods cannot read
         data = data or self._get_smart_smartctl(disk_number, disk.get('BusType') == 'USB') or self._get_smart_fallback(disk_number)
         if data:
-            existing_ids = {d.get('ID') for d in data}
-            if 5 not in existing_ids:
-                data.append({'ID': 5, 'Name': self.smart_names.get(5, "Reallocated sector count"), 'Value': '100', 'Worst': '100', 'Raw': '0'})
-            if 197 not in existing_ids:
-                data.append({'ID': 197, 'Name': self.smart_names.get(197, "Current pending sector count"), 'Value': '100', 'Worst': '100', 'Raw': '0'})
-                
             data.sort(key=lambda x: int(x.get('ID')) if isinstance(x.get('ID'), (int, str)) and str(x.get('ID')).isdigit() else 999)
         return data
 
@@ -143,6 +151,11 @@ class DiskCore:
         result = smartctl.read(disk_number, usb)
         if not result: return []
         kind, rows = result
+        model = smartctl.model(disk_number)
+        disk = next((d for d in self.disks if str(d['Number']) == str(disk_number)), None)
+        if disk and model:
+            self._apply_model(disk, model)
+            self._model_fix[self._disk_key(disk)] = model
         return self._decorate_ata(rows, disk_number) if kind == "ata" else rows
 
     def _get_smart_fallback(self, disk_number):
@@ -207,11 +220,12 @@ class DiskCore:
             fname_lower = friendly_name.lower()
             is_ssd = disk_info and ((str(disk_info.get("MediaType", "")).upper() == "SSD") or ("ssd" in fname_lower) or (str(disk_info.get("BusType", "")).upper() == "NVME") or (str(disk_info.get("SpindleSpeed", "")) == "0"))
             
-            vendor_attrs, vendor_life_id, life_offset = {}, None, None
+            vendor_attrs, vendor_life_id, life_offset, extra = {}, None, None, {}
             for model in self.smart_models:
                 try:
                     if re.match(model.get('regex', ''), friendly_name, re.IGNORECASE):
                         vendor_attrs, vendor_life_id, life_offset = model.get('attributes', {}), model.get('life_id'), model.get('life_offset')
+                        extra = model
                         break
                 except Exception: pass
 
@@ -229,12 +243,18 @@ class DiskCore:
                 if vendor_life_id and str_id == vendor_life_id:
                     d['Is_Life_Attr'] = True
                     if life_offset is not None: d['Life_Offset'] = life_offset
+                    if extra.get('life_raw'): d['Life_Raw'] = True
+                if str_id in extra.get('gb_ids', []): d['Unit'] = 'GB'
                     
                 raw_val = d['Raw_Int'] = int(d['Raw'])
                 
                 if not is_ssd and raw_val > 0xFFFFFFFF and d['ID'] in composite_ids:
                     w2, w1, w0 = (raw_val >> 32) & 0xFFFF, (raw_val >> 16) & 0xFFFF, raw_val & 0xFFFF
                     d['Raw'] = f"{w2}/{w1}/{w0}"
+                elif str_id in extra.get('raw_pairs', []):
+                    d['Raw'] = f"{(raw_val >> 16) & 0xFFFF}/{raw_val & 0xFFFF}"  # average/maximum
+                elif d['ID'] in (190, 194) and raw_val > 255:
+                    d['Raw'] = str(raw_val & 0xFF)  # upper bytes hold min/max history
                 else:
                     d['Raw'] = str(raw_val)
                 res.append(d)
@@ -271,15 +291,23 @@ class DiskCore:
                 try: metrics['bytes_r'] = int(float(str(d['Raw']).split('/')[0]))
                 except: pass
                 
-        hours, realloc, pending, starts = metrics.get(9, 0), metrics.get(5, 0), metrics.get(197, 0), metrics.get(12, 0)
+        nvme = str(disk_details.get("BusType", "")).upper() == "NVME" or any(d.get('Name') == 'BytesWrittenTotal' for d in smart_data)
+        # a counter the drive does not report stays None; NVMe has no such attributes at all
+        hours, starts = metrics.get(9, 0), metrics.get(12, 0)
+        realloc, pending = metrics.get(5, 0 if nvme else None), metrics.get(197, 0 if nvme else None)
         life, life_source = ssd_life.resolve(smart_data) if is_ssd else (None, "")
             
         sec_size = disk_details.get('LogicalSectorSize', 512) or 512
         gb_div = 1024**3
         raw_writes, raw_reads = metrics.get(241, metrics.get(246, metrics.get(175, 0))), metrics.get(242, 0)
+        writes_known = 'bytes_w' in metrics or any(i in metrics for i in (241, 246, 175))
+        reads_known = 'bytes_r' in metrics or 242 in metrics
+        gb_units = {d.get('ID') for d in smart_data if d.get('Unit') == 'GB'}
         
         if 'bytes_w' in metrics: 
             writes_gb, reads_gb = metrics['bytes_w'] // gb_div, metrics.get('bytes_r', 0) // gb_div
+        elif 241 in gb_units:
+            writes_gb, reads_gb = raw_writes, raw_reads
         else: 
             budget_brands = ['kingston', 'king cell', 'apacer', 'patriot', 'goodram', 'adata', 'silicon power', 'spcc', 'phison', 'smi', 'transcend', 'team', 'pny', 'netac', 'kingspec', 'goldenafir', 'gigabyte']
             if raw_writes > 50000000: 
@@ -293,16 +321,16 @@ class DiskCore:
         m_grades = {}
 
         if is_ssd:
-            m_grades['pending'] = 'D' if pending >= 10 else ('C' if pending > 0 else 'A+')
-            m_grades['realloc'] = 'D' if realloc >= 10 else ('C' if realloc > 0 else 'A+')
+            if pending is not None: m_grades['pending'] = 'D' if pending >= 10 else ('C' if pending > 0 else 'A+')
+            if realloc is not None: m_grades['realloc'] = 'D' if realloc >= 10 else ('C' if realloc > 0 else 'A+')
             m_grades['hours'] = 'D' if hours >= 50000 else ('C' if hours >= 35000 else ('B' if hours >= 25000 else ('A' if hours >= 20000 else 'A+')))
             m_grades['starts'] = 'D' if starts >= 20000 else ('C' if starts >= 10000 else ('B' if starts >= 5000 else ('A' if starts >= 3000 else 'A+')))
             if life is not None: m_grades['health_pct'] = 'D' if life < 10 else ('C' if life < 50 else ('B' if life < 75 else ('A' if life < 95 else 'A+')))
-            m_grades['writes_gb'] = 'D' if writes_gb >= 150000 else ('C' if writes_gb >= 100000 else ('B' if writes_gb >= 50000 else ('A' if writes_gb >= 20000 else 'A+')))
-            m_grades['reads_gb'] = 'D' if reads_gb >= 200000 else ('C' if reads_gb >= 120000 else ('B' if reads_gb >= 70000 else ('A' if reads_gb >= 30000 else 'A+')))
+            if writes_known: m_grades['writes_gb'] = 'D' if writes_gb >= 150000 else ('C' if writes_gb >= 100000 else ('B' if writes_gb >= 50000 else ('A' if writes_gb >= 20000 else 'A+')))
+            if reads_known: m_grades['reads_gb'] = 'D' if reads_gb >= 200000 else ('C' if reads_gb >= 120000 else ('B' if reads_gb >= 70000 else ('A' if reads_gb >= 30000 else 'A+')))
         else:
-            m_grades['pending'] = 'D' if pending >= 10 else ('C' if pending > 0 else 'A+')
-            m_grades['realloc'] = 'D' if realloc >= 2000 else ('C' if realloc >= 200 else ('B' if realloc >= 20 else ('A' if realloc > 0 else 'A+')))
+            if pending is not None: m_grades['pending'] = 'D' if pending >= 10 else ('C' if pending > 0 else 'A+')
+            if realloc is not None: m_grades['realloc'] = 'D' if realloc >= 2000 else ('C' if realloc >= 200 else ('B' if realloc >= 20 else ('A' if realloc > 0 else 'A+')))
             m_grades['hours'] = 'C' if hours >= 60000 else ('B' if hours >= 40000 else ('A' if hours >= 20000 else 'A+'))
 
         if m_grades:
@@ -313,6 +341,9 @@ class DiskCore:
 
         # unknown wear level: cannot be better than A
         if is_ssd and life is None and grade == 'A+':
+            grade, trigger = 'A', None
+        # neither defect counter is reported: absence of bad sectors cannot be confirmed
+        if realloc is None and pending is None and grade == 'A+':
             grade, trigger = 'A', None
 
         warnings = []
@@ -332,5 +363,5 @@ class DiskCore:
             "grade": grade, "trigger": trigger if grade != 'A+' else None,
             "hours": hours, "health_pct": life if is_ssd else 100, "life_source": life_source,
             "realloc": realloc, "pending": pending, "starts": starts,
-            "writes_gb": writes_gb, "reads_gb": reads_gb, "warnings": warnings, "is_ssd": is_ssd, "vectors": m_grades
+            "writes_gb": writes_gb if writes_known else None, "reads_gb": reads_gb if reads_known else None, "warnings": warnings, "is_ssd": is_ssd, "vectors": m_grades
         }

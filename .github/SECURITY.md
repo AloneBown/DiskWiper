@@ -22,4 +22,6 @@ DiskWiper runs as administrator and writes to raw disks, so these are treated as
 * running arbitrary commands or code through crafted SMART data, drive names or settings files
 * bundled components (smartctl) with known vulnerabilities
 
+System programs (`powershell`, `diskpart`, `explorer`) and the bundled `smartctl` are started only by full path, never through `PATH`; a way to make DiskWiper start a substituted program is a vulnerability.
+
 Antivirus false positives are not vulnerabilities: report them in a regular issue.
