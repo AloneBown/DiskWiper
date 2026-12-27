@@ -42,6 +42,9 @@ def _pct(v):
 
 def _from_attr(a):
     """Return remaining % for one attribute, or None if it is not a usable life attribute."""
+    if a.get("Life_Raw"):
+        # some controllers keep the percentage in raw and round the normalized value
+        return _pct(_num(a.get("Raw_Int", a.get("Raw"))))
     offset = a.get("Life_Offset")
     if offset is not None:
         # vendor scale where the normalized value is life + offset (checked per model in smart_db.json)

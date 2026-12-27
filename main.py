@@ -23,7 +23,7 @@ import customtkinter as ctk
 import config
 from gui import theme
 from backend.disk_core import DiskCore
-from backend import net, update
+from backend import net, update, winpaths
 from gui.ui import SmartInfoWindow, SettingsWindow
 from backend.disk_safety import system_disk_numbers, disk_key, Selection
 from backend.partition import wipe_disk, build_script, fmt_time
@@ -129,7 +129,7 @@ class DiskWiperGUI(ctk.CTk):
     def _update_ready(self, path):
         msg = f"{t('Saved and verified')}:\n{path}\n\n{t('Unpack it and replace the program folder. Open the folder?')}"
         if messagebox.askyesno(t("Update"), msg):
-            subprocess.Popen(["explorer", "/select,", path])
+            subprocess.Popen([winpaths.explorer(), "/select,", path])
 
     def _update_smart_db(self):
         def fetch():

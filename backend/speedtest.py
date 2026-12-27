@@ -15,7 +15,7 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 # DO NOT REMOVE THIS HEADER
 
-import ctypes, mmap, os, shutil, time
+import ctypes, mmap, os, secrets, shutil, time
 from ctypes import wintypes as w
 from gui.i18n import t
 
@@ -29,7 +29,8 @@ k32.CloseHandle.argtypes = [w.HANDLE]
 BLOCK = 4 * 1024 * 1024
 
 def _pass(path, write, blocks, buf):
-    access, mode = (0x40000000, 2) if write else (0x80000000, 3)
+    access, mode = (0x40000000, 1) if write else (0x80000000, 3)
+    # CREATE_NEW: never open a file or link that somebody else placed there
     flags = 0x20000000 | (0x80000000 if write else 0)
     handle = k32.CreateFileW(path, access, 0, None, mode, flags, None)
     if handle == w.HANDLE(-1).value:
@@ -50,7 +51,7 @@ def speed_test(drive_letter, size_mb=1024):
     root = f"{drive_letter.rstrip(':')}:\\"
     if shutil.disk_usage(root).free < size_mb * 1024 * 1024 * 1.1:
         raise OSError(t('not enough free space'))
-    path = os.path.join(root, "diskwiper_speed.tmp")
+    path = os.path.join(root, f"diskwiper_{secrets.token_hex(16)}.tmp")
     buf = mmap.mmap(-1, BLOCK)
     buf.write(os.urandom(BLOCK))
     try:

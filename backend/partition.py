@@ -15,10 +15,16 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 # DO NOT REMOVE THIS HEADER
 
-import os, subprocess, tempfile
+import ctypes, msvcrt, os, subprocess, tempfile
+from ctypes import wintypes as w
+from backend import winpaths
 from backend.disk_safety import system_disk_numbers, still_same_disk
 from backend.erase import overwrite
 from gui.i18n import t
+
+k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+k32.CreateFileW.restype = w.HANDLE
+k32.CreateFileW.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE]
 
 FS = {"ntfs", "fat32", "exfat", "raw"}
 
@@ -44,13 +50,25 @@ def build_script(number, layout):
         cmds.append("assign")
     return "\n".join(cmds + ["exit"])
 
+def _open_locked(path):
+    # Read sharing only: nobody can change, replace or delete the file while it is open
+    handle = k32.CreateFileW(path, 0x80000000, 1, None, 3, 0, None)
+    if handle == w.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return os.fdopen(msvcrt.open_osfhandle(handle, os.O_RDONLY), "rb")
+
+# /s, not stdin: only a script makes diskpart stop at the first error and return its code
 def _diskpart(core, script):
-    fd, path = tempfile.mkstemp(suffix=".txt")
+    data = script.replace("\n", "\r\n").encode("cp866", errors="replace")
+    fd, path = tempfile.mkstemp(suffix=".txt", dir=winpaths.temp_dir())
     try:
-        with os.fdopen(fd, "w", encoding="cp866", errors="replace") as f:
-            f.write(script)
-        return subprocess.run(["diskpart", "/s", path], capture_output=True, text=True,
-                              encoding="cp866", creationflags=core.CREATE_NO_WINDOW)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        with _open_locked(path) as locked:
+            if locked.read() != data:
+                raise OSError("the diskpart script was changed by another program")
+            return subprocess.run([winpaths.diskpart(), "/s", path], capture_output=True, text=True,
+                                  encoding="cp866", creationflags=core.CREATE_NO_WINDOW)
     finally:
         os.remove(path)
 

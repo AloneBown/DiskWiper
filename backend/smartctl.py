@@ -15,7 +15,7 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 # DO NOT REMOVE THIS HEADER
 
-import json, os, shutil, subprocess
+import json, os, subprocess
 import config
 from backend.nvme import to_attributes
 
@@ -23,11 +23,12 @@ from backend.nvme import to_attributes
 USB_TYPES = ["auto", "sat", "sntjmicron", "sntrealtek", "sntasmedia", "usbjmicron", "usbsunplus", "usbcypress"]
 NO_WINDOW = 0x08000000
 _working = {}  # disk number -> device type that worked last time
+_models = {}   # disk number -> model name reported by the drive itself
 
 def find_smartctl():
     candidates = [config.resource_path(os.path.join("smartctl", "smartctl.exe")),
                   r"C:\Program Files\smartmontools\bin\smartctl.exe"]
-    return next((p for p in candidates if os.path.exists(p)), None) or shutil.which("smartctl")
+    return next((p for p in candidates if os.path.exists(p)), None)
 
 def _query(exe, number, dev_type):
     # /dev/pdN is smartctl's name for \\.\PhysicalDriveN
@@ -72,6 +73,10 @@ def read(number, usb=False):
         result = _parse(data) if data else None
         if result:
             _working[number] = dev_type
+            _models[number] = str(data.get("model_name") or "").strip()
             return result
     _working.pop(number, None)
     return None
+
+def model(number):
+    return _models.get(number, "")

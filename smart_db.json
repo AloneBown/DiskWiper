@@ -207,6 +207,19 @@
             "life_id": "177"
         },
         {
+            "regex": "SSDPR-CX ?300",
+            "attributes": {
+                "170": "Bad Block Count",
+                "173": "Erase Count (avg/max)",
+                "231": "SSD Life Left",
+                "241": "Host Writes (GB)"
+            },
+            "life_id": "231",
+            "life_raw": true,
+            "gb_ids": ["241"],
+            "raw_pairs": ["173"]
+        },
+        {
             "regex": "SFCF(2048|4096|8192|16GB|32GB|64GB)H[0-9]BU[24]TO-(C|I)-(MS|QT|NU)-5[0-9]7-STD",
             "attributes": {
                 "229": "Erase Count",
