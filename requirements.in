@@ -6,4 +6,4 @@ ordered-set==4.1.0
 customtkinter==6.0.0
 pillow==12.1.1
 qrcode==8.2
-certifi==2025.10.5
+certifi==2026.11.20
