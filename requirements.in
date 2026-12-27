@@ -1,7 +1,7 @@
 # Direct dependencies. Regenerate requirements.txt on Windows with Python 3.12:
 #   pip-compile --generate-hashes requirements.in
-nuitka==4.4.4
-zstandard==0.25.0
+nuitka==2.8.9
+zstandard==0.26.0
 ordered-set==4.1.0
 customtkinter==6.0.0
 pillow==12.1.1
